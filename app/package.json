@@ -8,9 +8,11 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@flagless/contract": "*",
     "@midnight-ntwrk/dapp-connector-api": "^4.1.0",
     "@midnight-ntwrk/midnight-js-contracts": "^5.0.1",
     "@midnight-ntwrk/midnight-js-dapp-connector-proof-provider": "^5.0.1",
@@ -20,7 +22,6 @@
     "@midnight-ntwrk/midnight-js-types": "^5.0.1",
     "@midnight-ntwrk/midnight-js-utils": "^5.0.1",
     "buffer": "^6.0.3",
-    "pino": "^10.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "rxjs": "^7.8.2",
@@ -33,7 +34,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.5",
-    "vite-plugin-top-level-await": "^1.6.0",
-    "vite-plugin-wasm": "^3.6.0"
+    "vite-plugin-wasm": "^3.6.0",
+    "vitest": "^4.1.12"
   }
 }

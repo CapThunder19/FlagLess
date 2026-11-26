@@ -4,11 +4,16 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "workspaces": ["contract", "app"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "contract",
+    "app"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "compact": "npm run compact --workspace contract",
-    "test": "npm test --workspace contract",
+    "test": "npm test --workspaces --if-present",
     "dev": "npm run dev --workspace app",
     "build": "npm run build --workspace app",
     "typecheck": "npm run typecheck --workspaces --if-present"

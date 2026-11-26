@@ -10,7 +10,7 @@ Built for the Midnight Buildathon on AKINDO (Wave 3).
 
 - [x] Compact contract: challenges, private flag claims, nullifiers, pseudonymous scoreboard, ghost mode, hard-skill proof
 - [x] Contract tests (28 passing: claims, nullifiers, organizer auth, ghost mode, skill proofs, adversarial Merkle paths, transaction-level privacy checks)
-- [ ] Web app (organizer + player + verifier)
+- [x] Web app: demo mode (real circuits in-browser, multi-identity, live leak inspector) + network mode (Lace wallet, midnight-js 5)
 - [ ] Testnet deployment
 
 ## What is public vs private

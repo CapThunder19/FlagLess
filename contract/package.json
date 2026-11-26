@@ -17,5 +17,13 @@
     "@types/node": "^26.6.11",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./local": "./src/local.ts",
+    "./view": "./src/view.ts",
+    "./flags": "./src/flags.ts",
+    "./witnesses": "./src/witnesses.ts",
+    "./generated": "./src/managed/flagless/contract/index.js"
   }
 }
