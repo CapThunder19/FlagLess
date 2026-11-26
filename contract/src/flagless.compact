@@ -57,7 +57,7 @@ pure circuit claimNullifier(sk: Bytes<32>, id: Uint<32>): Bytes<32> {
     [pad(32, "flagless:nullifier"), sk, id as Field as Bytes<32>]);
 }
 
-pure circuit solveLeaf(sk: Bytes<32>, id: Uint<32>, hard: Boolean): Bytes<32> {
+export pure circuit solveLeaf(sk: Bytes<32>, id: Uint<32>, hard: Boolean): Bytes<32> {
   const hardTag = hard ? pad(32, "hard") : pad(32, "normal");
   return persistentHash<Vector<4, Bytes<32>>>(
     [pad(32, "flagless:solve"), sk, id as Field as Bytes<32>, hardTag]);

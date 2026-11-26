@@ -9,7 +9,7 @@ Built for the Midnight Buildathon on AKINDO (Wave 3).
 ## Status
 
 - [x] Compact contract: challenges, private flag claims, nullifiers, pseudonymous scoreboard, ghost mode, hard-skill proof
-- [ ] Contract tests
+- [x] Contract tests (28 passing: claims, nullifiers, organizer auth, ghost mode, skill proofs, adversarial Merkle paths, transaction-level privacy checks)
 - [ ] Web app (organizer + player + verifier)
 - [ ] Testnet deployment
 
@@ -34,3 +34,13 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/midnightntwrk/compact/r
 compact update 0.36.1
 cd contract && npm run compact
 ```
+
+## Test
+
+```sh
+cd contract && npm install && npm test
+```
+
+Tests run the real compiled circuits locally against an in-memory ledger. Witnesses in the test simulator behave adversarially (forging Merkle paths, reusing other players' records) so the contract's own checks are exercised, and privacy tests inspect the exact public transcript each transaction would post.
+
+> Windows note: run tests from a shell whose working directory uses an uppercase drive letter (e.g. PowerShell in `D:\...`); vitest fails with `Cannot read properties of undefined (reading 'config')` when the drive letter is lowercase.

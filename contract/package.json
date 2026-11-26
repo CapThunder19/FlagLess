@@ -8,5 +8,13 @@
     "compact": "compact compile src/flagless.compact src/managed/flagless",
     "compact:wsl": "wsl -d Ubuntu -- bash -lc \"export PATH=$HOME/.local/bin:$PATH && cd $(wslpath -a .) && compact compile src/flagless.compact src/managed/flagless\"",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "^0.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
   }
 }
