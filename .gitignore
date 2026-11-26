@@ -1,0 +1,8 @@
+node_modules/
+dist/
+# Compiled Compact output (prover keys are ~100MB) — regenerate with `npm run compact`
+contract/src/managed/
+*.log
+.env
+.DS_Store
+coverage/

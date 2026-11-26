@@ -1,0 +1,156 @@
+// Flagless — prove you captured the flag without revealing it.
+//
+// Privacy model
+//   * Flags never touch the ledger: only fingerprint = H("flagless:flag", id, flag).
+//   * Players are pseudonyms derived inside the circuit from a local secret key.
+//   * One claim per (player, challenge) via a domain-separated nullifier.
+//   * Every solve is also recorded as a hidden leaf in a Merkle tree, so a player
+//     can later prove "I solved >= 3 hard challenges" without revealing their
+//     pseudonym, their score, or which challenges they solved.
+
+pragma language_version 0.28;
+
+import CompactStandardLibrary;
+
+export struct Challenge {
+  fingerprint: Bytes<32>,
+  points: Uint<32>,
+  hard: Boolean,
+  open: Boolean
+}
+
+// ---------------------------------------------------------------- ledger ---
+
+export ledger organizer: Bytes<32>;
+export ledger challenges: Map<Uint<32>, Challenge>;
+export ledger usedNullifiers: Set<Bytes<32>>;
+export ledger scores: Map<Bytes<32>, Uint<64>>;
+export ledger solveRecords: HistoricMerkleTree<16, Bytes<32>>;
+export ledger skillAttestations: Map<Bytes<32>, Uint<8>>;
+export ledger usedSkillNullifiers: Set<Bytes<32>>;
+export ledger totalSolves: Counter;
+
+// -------------------------------------------------------------- witnesses ---
+
+witness localSecretKey(): Bytes<32>;
+witness flagGuess(): Bytes<32>;
+witness solvePath(index: Uint<8>): MerkleTreePath<16, Bytes<32>>;
+witness solveChallengeId(index: Uint<8>): Uint<32>;
+
+// -------------------------------------------------------- pure helpers ---
+
+export pure circuit flagFingerprint(id: Uint<32>, flag: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>(
+    [pad(32, "flagless:flag"), id as Field as Bytes<32>, flag]);
+}
+
+export pure circuit organizerKey(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "flagless:organizer"), sk]);
+}
+
+export pure circuit playerPseudonym(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "flagless:player"), sk]);
+}
+
+pure circuit claimNullifier(sk: Bytes<32>, id: Uint<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>(
+    [pad(32, "flagless:nullifier"), sk, id as Field as Bytes<32>]);
+}
+
+pure circuit solveLeaf(sk: Bytes<32>, id: Uint<32>, hard: Boolean): Bytes<32> {
+  const hardTag = hard ? pad(32, "hard") : pad(32, "normal");
+  return persistentHash<Vector<4, Bytes<32>>>(
+    [pad(32, "flagless:solve"), sk, id as Field as Bytes<32>, hardTag]);
+}
+
+pure circuit skillNullifier(sk: Bytes<32>, request: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "flagless:skill"), sk, request]);
+}
+
+// ----------------------------------------------------------- constructor ---
+
+constructor() {
+  organizer = disclose(organizerKey(localSecretKey()));
+}
+
+// -------------------------------------------------------------- organizer ---
+
+circuit assertOrganizer(): [] {
+  assert(organizerKey(localSecretKey()) == organizer, "Not the organizer");
+}
+
+export circuit createChallenge(id: Uint<32>, fingerprint: Bytes<32>, points: Uint<32>, hard: Boolean): [] {
+  assertOrganizer();
+  const cid = disclose(id);
+  assert(!challenges.member(cid), "Challenge already exists");
+  challenges.insert(cid, Challenge {
+    fingerprint: disclose(fingerprint),
+    points: disclose(points),
+    hard: disclose(hard),
+    open: true
+  });
+}
+
+export circuit closeChallenge(id: Uint<32>): [] {
+  assertOrganizer();
+  const cid = disclose(id);
+  assert(challenges.member(cid), "Unknown challenge");
+  const c = challenges.lookup(cid);
+  challenges.insert(cid, Challenge { fingerprint: c.fingerprint, points: c.points, hard: c.hard, open: false });
+}
+
+// ----------------------------------------------------------------- player ---
+
+// Prove knowledge of the flag for challenge `id` without revealing it.
+// `showOnBoard = false` is ghost mode: the solve still counts toward skill
+// proofs, but no pseudonym appears on the public scoreboard.
+export circuit claim(id: Uint<32>, showOnBoard: Boolean): [] {
+  const cid = disclose(id);
+  assert(challenges.member(cid), "Unknown challenge");
+  const c = challenges.lookup(cid);
+  assert(c.open, "Challenge closed");
+
+  const sk = localSecretKey();
+  assert(flagFingerprint(cid, flagGuess()) == c.fingerprint, "Wrong flag");
+
+  const nul = disclose(claimNullifier(sk, cid));
+  assert(!usedNullifiers.member(nul), "Already claimed");
+  usedNullifiers.insert(nul);
+
+  solveRecords.insert(disclose(solveLeaf(sk, cid, c.hard)));
+  totalSolves.increment(1);
+
+  if (disclose(showOnBoard)) {
+    const who = disclose(playerPseudonym(sk));
+    const prev = scores.member(who) ? scores.lookup(who) : 0 as Uint<64>;
+    scores.insert(who, (prev + c.points) as Uint<64>);
+  }
+}
+
+// Prove "I solved at least 3 distinct HARD challenges" for a verifier's
+// request id. Reveals nothing about which pseudonym or which challenges.
+export circuit proveHardSkill(request: Bytes<32>): [] {
+  const sk = localSecretKey();
+  const req = disclose(request);
+
+  const id0 = solveChallengeId(0);
+  const id1 = solveChallengeId(1);
+  const id2 = solveChallengeId(2);
+  assert(id0 != id1 && id0 != id2 && id1 != id2, "Solves must be distinct");
+
+  checkHardSolve(sk, id0, solvePath(0));
+  checkHardSolve(sk, id1, solvePath(1));
+  checkHardSolve(sk, id2, solvePath(2));
+
+  const nul = disclose(skillNullifier(sk, req));
+  assert(!usedSkillNullifiers.member(nul), "Already attested for this request");
+  usedSkillNullifiers.insert(nul);
+
+  const prev = skillAttestations.member(req) ? skillAttestations.lookup(req) : 0 as Uint<8>;
+  skillAttestations.insert(req, (prev + 1) as Uint<8>);
+}
+
+circuit checkHardSolve(sk: Bytes<32>, id: Uint<32>, path: MerkleTreePath<16, Bytes<32>>): [] {
+  assert(path.leaf == solveLeaf(sk, id, true), "Path is not your hard solve");
+  assert(solveRecords.checkRoot(disclose(merkleTreePathRoot<16, Bytes<32>>(path))), "Unknown solve record");
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@flagless/contract",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "compact": "compact compile src/flagless.compact src/managed/flagless",
+    "compact:wsl": "wsl -d Ubuntu -- bash -lc \"export PATH=$HOME/.local/bin:$PATH && cd $(wslpath -a .) && compact compile src/flagless.compact src/managed/flagless\"",
+    "test": "vitest run"
+  }
+}
