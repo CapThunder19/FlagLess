@@ -14,8 +14,8 @@ export function Challenges({ session, view, me }: Props) {
       <div className="section-head">
         <h2>Challenges</h2>
         <p className="dim">
-          {solved.size}/{view.challenges.length} solved · {earned.toString()} pts · {view.totalSolves.toString()} solves
-          by everyone
+          {solved.size}/{view.challenges.length} solved · {earned.toString()} pts · {view.totalSolves.toString()}{' '}
+          {view.totalSolves === 1n ? 'solve' : 'solves'} by everyone
         </p>
       </div>
       {view.challenges.length === 0 && <div className="card dim">No challenges yet. The organizer can post some.</div>}

@@ -23,7 +23,6 @@ export default defineConfig({
       '@midnightntwrk/ledger-v9',
       '@midnightntwrk/onchain-runtime-v4',
       '@midnight-ntwrk/midnight-js-protocol',
-      '@midnight-ntwrk/compact-runtime',
     ],
   },
   server: {

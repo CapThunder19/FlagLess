@@ -6,3 +6,4 @@ contract/src/managed/
 .env
 .DS_Store
 coverage/
+app/e2e/shots/
