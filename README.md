@@ -2,45 +2,155 @@
 
 **Prove you captured the flag — without revealing it.**
 
-On a transparent blockchain, submitting a puzzle or CTF answer means giving it away: anyone watching pending transactions can copy it and claim the reward first. Flagless uses Midnight's zero-knowledge proofs so players prove they know the answer, claim points, and keep the answer secret. Players stay pseudonymous, and their solves become a **private skill credential** they can prove to anyone ("I solved ≥ 3 hard challenges") without revealing who they are or which challenges they solved.
+Flagless is a zero-knowledge capture-the-flag platform on [Midnight](https://midnight.network). Players prove they know a challenge's answer, claim points, and build a **private skill credential**, without ever publishing the answer and without revealing who they are.
 
-Built for the Midnight Buildathon on AKINDO (Wave 3).
+Built for the **Midnight Buildathon on AKINDO — Wave 3**.
 
-## Status
+---
 
-- [x] Compact contract: challenges, private flag claims, nullifiers, pseudonymous scoreboard, ghost mode, hard-skill proof
-- [x] Contract tests (28 passing: claims, nullifiers, organizer auth, ghost mode, skill proofs, adversarial Merkle paths, transaction-level privacy checks)
-- [x] Web app: demo mode (real circuits in-browser, multi-identity, live leak inspector) + network mode (Lace wallet, midnight-js 5)
-- [ ] Testnet deployment
+## The problem
 
-## What is public vs private
+Puzzle contests, CTFs and bounties are a natural fit for blockchains: a smart contract can't secretly change scores, leak answers to friends, or refuse to pay out. But on a transparent chain, **submitting an answer means giving it away**:
+
+1. Alice solves the puzzle and submits `flag{…}` to the contract.
+2. Her transaction sits in the public mempool.
+3. A bot copies the flag and resubmits it with a higher fee. **Bob gets the reward.**
+
+Even without bots, once the flag is on-chain every later player can copy it. Commit-reveal schemes need two transactions and still break when answers are guessable. This front-running is a well-documented attack (see [Prior art](#prior-art)).
+
+## How Flagless solves it
+
+| Step | What happens | What the chain sees |
+|---|---|---|
+| **Post** | The organizer generates a 256-bit random flag and posts a challenge | Title, puzzle, points, and `H("flagless:flag", id, flag)` |
+| **Prove** | A player's device proves *"I know a flag whose fingerprint matches"* | A ZK proof, a one-time nullifier, and (optionally) a pseudonym |
+| **Copy?** | Someone replays or copies the transaction | Nothing useful: the pseudonym is derived **inside the proof** from the player's secret key, and the nullifier blocks a second claim |
+| **Credential** | Later, the player proves *"I solved ≥ 3 hard challenges"* to a verifier | Only *"someone proved it for request R"*, no pseudonym, no score, no challenge list |
+
+### What is public vs private
 
 | Data | Visibility |
 |---|---|
-| Flag | Private — never leaves the solver's machine |
-| Flag fingerprint `H("flagless:flag", id, flag)` | Public (flags are 256-bit random, so brute force is infeasible) |
-| Player secret key | Private (local) |
-| Player pseudonym `H("flagless:player", sk)` | Public only if the player opts onto the scoreboard |
-| Claim nullifier `H("flagless:nullifier", sk, id)` | Public, unlinkable to the player |
-| Solve record `H("flagless:solve", sk, id, hard)` | Hidden leaf in a Merkle tree |
-| Skill proof | Reveals only "someone proved ≥ 3 hard solves for request R" |
+| Flag | 🔒 Private: never leaves the solver's device; a private input to the proof |
+| Player secret key | 🔒 Private: stored locally |
+| Flag fingerprint `H("flagless:flag", id, flag)` | 🌐 Public. Flags are 256-bit random, so offline brute force is infeasible |
+| Claim nullifier `H("flagless:nullifier", sk, id)` | 🌐 Public, unlinkable to the player |
+| Pseudonym `H("flagless:player", sk)` | 🌐 Public **only if** the player joins the scoreboard (ghost mode keeps it off-chain) |
+| Solve record `H("flagless:solve", sk, id, hard)` | 🔒 Hidden leaf in a Merkle tree |
+| Skill proof | 🌐 Reveals only an attestation count for a verifier's request id |
 
-## Build
+Every hash uses a distinct, padded domain tag, following Midnight's [security guidance](https://docs.midnight.network/compact/smart-contract-security).
 
-Requires the Compact toolchain 0.36.1 (Linux/macOS, or WSL on Windows):
+## Architecture
+
+```
+flagless/
+├── contract/                 Compact contract + TypeScript bindings
+│   ├── src/flagless.compact  the contract (4 proving circuits, 5 pure helpers)
+│   ├── src/witnesses.ts      private-state shape + witness implementations
+│   ├── src/local.ts          runs the compiled circuits in-memory (tests + demo)
+│   ├── src/view.ts           ledger → display model
+│   └── src/test/             29 contract tests
+└── app/                      React + Vite web app
+    ├── src/lib/demo.ts       demo mode: real circuits in-browser, 3 identities
+    ├── src/lib/network.ts    network mode: Lace wallet + midnight-js 5
+    ├── src/lib/vault.ts      local persistence of secret key & solve notes
+    └── src/components/       Challenges · Scoreboard · Skill proof · Organizer · Chain inspector
+```
+
+### Contract
+
+| Circuit | Who | What it checks |
+|---|---|---|
+| `createChallenge(id, title, prompt, fingerprint, points, hard)` | organizer | caller's secret key hashes to the stored organizer key; id unused |
+| `closeChallenge(id)` | organizer | as above |
+| `claim(id, showOnBoard)` | anyone | `H(id, flagGuess) == fingerprint`; nullifier unused; challenge open; then records the nullifier, a hidden solve leaf, and optionally the score |
+| `proveHardSkill(request)` | anyone | three **distinct** challenge ids, each with a Merkle path to a historic root whose leaf equals `H(sk, id, hard=true)`; one attestation per player per request |
+
+**A design choice worth noting:** Midnight reveals the *key* of any public `Map` lookup. If skill proofs had read the scoreboard map, they would leak the prover's pseudonym. So every solve is also inserted into a `HistoricMerkleTree` (membership proofs over it don't reveal the leaf), and skill proofs use Merkle paths instead.
+
+Identity is derived from a secret-key witness via `persistentHash`, **not** `ownPublicKey()`, which the docs warn can't be trusted for authorization.
+
+### Web app
+
+- **Demo mode:** the same compiled contract runs in the browser against an in-memory ledger. Switch between *Organizer*, *Alice* and *Bob* to play every role. The **"What the chain saw"** panel inspects each transaction's actual public transcript and live-checks that the flag, secret key, and (when applicable) pseudonym are absent.
+- **Network mode:** real transactions through the Lace wallet. Lace generates proofs locally, so the flag never leaves the device. Host a new event (deploy) or join one by contract address.
+
+## Testing
+
+```sh
+npm install
+npm run compact   # compile the contract (needs the Compact toolchain, see below)
+npm test          # 29 contract tests + 2 end-to-end app tests
+```
+
+The contract tests run the real compiled circuits. The test harness's witnesses **behave adversarially**: they forge Merkle paths, reuse other players' genuine records, and repeat solves. That way the contract's own assertions are exercised, not the honest client's. Privacy tests inspect the exact public transcript of each transaction.
+
+Covered:
+- organizer auth, duplicate ids, closed challenges, on-chain metadata
+- correct and incorrect flags, a flag reused across challenges, double claims, independent players
+- ghost mode
+- skill proofs: success, too few hard solves, an easy solve passed off as hard, a duplicated solve, another player's records (forged and genuine), replay per request, multiple provers per request
+- transcript privacy: no flag, secret key, pseudonym (unless opted in) or solve leaves in public data
+
+The app's end-to-end test **solves every demo puzzle from its public prompt**, then runs the full organizer → player → verifier flow and asserts every privacy check.
+
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) installs the Compact toolchain, compiles the contract, typechecks, tests, and builds the app on every push.
+
+## Running locally
+
+**Prerequisites**
+- Node.js 22 or 24
+- Compact toolchain **0.36.1**: Linux/macOS, or WSL on Windows (Windows isn't supported natively)
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh
 compact update 0.36.1
-cd contract && npm run compact
+
+npm install
+npm run compact
+npm run dev        # http://localhost:3000 → "Start demo"
 ```
 
-## Test
+> **Windows:** run `npm test` from a shell whose working directory has an uppercase drive letter (e.g. PowerShell in `D:\…`). Vitest fails with `Cannot read properties of undefined (reading 'config')` when the drive letter is lowercase, as it can be in Git Bash.
 
-```sh
-cd contract && npm install && npm test
-```
+### Network mode (Midnight Preview)
 
-Tests run the real compiled circuits locally against an in-memory ledger. Witnesses in the test simulator behave adversarially (forging Merkle paths, reusing other players' records) so the contract's own checks are exercised, and privacy tests inspect the exact public transcript each transaction would post.
+1. Install the [Lace wallet](https://chromewebstore.google.com/detail/lace/gafhhkghbfjjkeiendhlofajokpaflmk), and enable Midnight on the **Preview** network.
+2. Fund the wallet from the [Preview faucet](https://faucet.preview.midnight.network/), then generate tDUST in Lace.
+3. `npm run dev`, choose **Host a new event**, and approve in Lace. Share the contract address with players.
 
-> Windows note: run tests from a shell whose working directory uses an uppercase drive letter (e.g. PowerShell in `D:\...`); vitest fails with `Cannot read properties of undefined (reading 'config')` when the drive letter is lowercase.
+Set `VITE_NETWORK_ID` (`preview` by default) and `VITE_DEFAULT_CONTRACT` in `app/.env` as needed.
+
+Toolchain versions follow Midnight's [support matrix](https://docs.midnight.network/relnotes/support-matrix): Compact 0.36.1 (language 0.28), compact-runtime 0.21.0, midnight-js 5.0.1, dapp-connector-api 4.1.0.
+
+## Threat model & limitations
+
+- **Out-of-band flag sharing.** Two players can share a flag over chat. No CTF platform, on-chain or off, can prevent this. *Roadmap:* per-player flags.
+- **Guessable flags.** The fingerprint is public, so a low-entropy flag could be brute-forced. Flagless only generates 256-bit random flags and the UI explains why.
+- **Organizer knowledge.** The organizer knows every flag, as in any CTF.
+- **Anonymity set.** A skill proof hides *which* qualified player made it. Its anonymity set is the set of players with ≥ 3 hard solves.
+- **Request codes.** A verifier should send a fresh request code privately to one candidate. Anyone holding the code who qualifies could answer it.
+- **Local state.** Solve notes (needed for skill proofs) live in the player's browser storage. Clearing it loses the ability to prove past solves.
+
+## Prior art
+
+Zero-knowledge CTFs have been explored before. None runs on Midnight, and none hides the player's identity:
+
+- **NIZKCTF** (Pwn2Win, 2017): flags as signing keys, with public team proofs on a Git log. [paper](https://arxiv.org/abs/1708.05844)
+- **ZTF** (Tetration Lab): an on-chain CTF with a claimable bounty, using a zkVM. [repo](https://github.com/Tetration-Lab/ztf)
+- **zk-MPSFV** (IEEE CSF 2026): multi-phase CTF with an on-chain ZK scoreboard on zkSync. [eprint 2026/718](https://eprint.iacr.org/2026/718)
+
+Flagless adds **pseudonymous and ghost-mode players** and a **selective-disclosure skill credential**, using Midnight's private state and Merkle-tree membership.
+
+## Roadmap
+
+- Per-player flags, to defeat flag sharing
+- Prize pools paid to the first N solvers, as shielded token transfers
+- Multi-stage challenges (prove stage A to unlock stage B)
+- Bug-bounty mode: prove you found the exploit before disclosing it
+- Configurable skill thresholds (≥ N solves, ≥ X points) and credential portability across events
+
+## License
+
+[Apache-2.0](LICENSE). Wallet and provider wiring is adapted from [midnightntwrk/midnight-examples](https://github.com/midnightntwrk/midnight-examples) (Apache-2.0).
