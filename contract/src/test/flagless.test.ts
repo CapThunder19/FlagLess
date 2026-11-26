@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { FlaglessSimulator, type Player } from './simulator.js';
+import { LocalFlagless as FlaglessSimulator, type LocalPlayer as Player } from '../local.js';
 import { generateFlag, toHex, formatFlag, parseFlag } from '../flags.js';
 import { pureCircuits } from '../managed/flagless/contract/index.js';
 
@@ -13,7 +13,7 @@ describe('Flagless contract', () => {
   const flags = new Map<bigint, Uint8Array>();
 
   beforeEach(async () => {
-    sim = await FlaglessSimulator.deploy();
+    sim = await FlaglessSimulator.deploy({ adversarial: true });
     org = sim.organizer;
     alice = sim.newPlayer('alice');
     bob = sim.newPlayer('bob');
@@ -22,7 +22,7 @@ describe('Flagless contract', () => {
     for (const [id, pts, hard] of [[1n, 100n, false], [2n, 300n, true], [3n, 300n, true], [4n, 500n, true]] as const) {
       const f = generateFlag();
       flags.set(id, f);
-      await org.createChallenge(id, f, pts, hard);
+      await org.createChallenge({ id, title: `Challenge ${id}`, prompt: "Find the flag", flag: f, points: pts, hard });
     }
   });
 
@@ -32,12 +32,20 @@ describe('Flagless contract', () => {
       expect(sim.ledger().challenges.size()).toBe(4n);
     });
 
+    it('stores public challenge metadata on-chain', () => {
+      const c = sim.ledger().challenges.lookup(2n);
+      expect(c.title).toBe('Challenge 2');
+      expect(c.prompt).toBe('Find the flag');
+      expect(c.hard).toBe(true);
+      expect(c.open).toBe(true);
+    });
+
     it('rejects challenge creation by non-organizers', async () => {
-      await expect(alice.createChallenge(9n, generateFlag(), 1n, false)).rejects.toThrow(/Not the organizer/);
+      await expect(alice.createChallenge({ id: 9n, title: 't', prompt: 'p', flag: generateFlag(), points: 1n, hard: false })).rejects.toThrow(/Not the organizer/);
     });
 
     it('rejects duplicate challenge ids', async () => {
-      await expect(org.createChallenge(1n, generateFlag(), 1n, false)).rejects.toThrow(/already exists/);
+      await expect(org.createChallenge({ id: 1n, title: 't', prompt: 'p', flag: generateFlag(), points: 1n, hard: false })).rejects.toThrow(/already exists/);
     });
   });
 

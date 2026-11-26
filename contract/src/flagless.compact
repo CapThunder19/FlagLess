@@ -13,6 +13,8 @@ pragma language_version 0.28;
 import CompactStandardLibrary;
 
 export struct Challenge {
+  title: Opaque<"string">,
+  prompt: Opaque<"string">,
   fingerprint: Bytes<32>,
   points: Uint<32>,
   hard: Boolean,
@@ -79,11 +81,16 @@ circuit assertOrganizer(): [] {
   assert(organizerKey(localSecretKey()) == organizer, "Not the organizer");
 }
 
-export circuit createChallenge(id: Uint<32>, fingerprint: Bytes<32>, points: Uint<32>, hard: Boolean): [] {
+export circuit createChallenge(
+  id: Uint<32>, title: Opaque<"string">, prompt: Opaque<"string">,
+  fingerprint: Bytes<32>, points: Uint<32>, hard: Boolean
+): [] {
   assertOrganizer();
   const cid = disclose(id);
   assert(!challenges.member(cid), "Challenge already exists");
   challenges.insert(cid, Challenge {
+    title: disclose(title),
+    prompt: disclose(prompt),
     fingerprint: disclose(fingerprint),
     points: disclose(points),
     hard: disclose(hard),
@@ -96,7 +103,7 @@ export circuit closeChallenge(id: Uint<32>): [] {
   const cid = disclose(id);
   assert(challenges.member(cid), "Unknown challenge");
   const c = challenges.lookup(cid);
-  challenges.insert(cid, Challenge { fingerprint: c.fingerprint, points: c.points, hard: c.hard, open: false });
+  challenges.insert(cid, Challenge { title: c.title, prompt: c.prompt, fingerprint: c.fingerprint, points: c.points, hard: c.hard, open: false });
 }
 
 // ----------------------------------------------------------------- player ---
