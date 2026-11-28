@@ -119,7 +119,10 @@ export class NetworkSession implements Session {
       initialPrivateState: privateState(sk, ''),
     } as never);
     const d = deployed as unknown as Deployed;
-    return new NetworkSession(providers, d, d.deployTxData.public.contractAddress);
+    const s = new NetworkSession(providers, d, d.deployTxData.public.contractAddress);
+    vault.saveLastEvent(s.address);
+    s.record('deploy', deployed);
+    return s;
   }
 
   static async join(address: ContractAddress): Promise<NetworkSession> {
@@ -132,6 +135,7 @@ export class NetworkSession implements Session {
       privateStateId: PSID,
       initialPrivateState: privateState(sk, address),
     } as never);
+    vault.saveLastEvent(address);
     return new NetworkSession(providers, found as unknown as Deployed, address);
   }
 
@@ -141,7 +145,7 @@ export class NetworkSession implements Session {
       .set(PSID, { ...privateState(this.secretKey, this.address), ...extra });
   }
 
-  private record(circuit: string, result: unknown): void {
+  record(circuit: string, result: unknown): void {
     const txId = (result as { public?: { txId?: string } })?.public?.txId;
     this.last.next({ circuit, at: new Date(), txId, checks: [] });
     this.local.next(this.local.value + 1);

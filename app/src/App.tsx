@@ -10,6 +10,7 @@ import { Logo } from './components/Logo';
 import { Identicon } from './components/Identicon';
 import { NetworkSteps } from './components/NetworkSteps';
 import { Term } from './components/Term';
+import { vault } from './lib/vault';
 
 type Tab = 'challenges' | 'scoreboard' | 'credential' | 'organizer';
 const TABS: Tab[] = ['challenges', 'scoreboard', 'credential', 'organizer'];
@@ -38,7 +39,7 @@ const HERO_LINES: [string, string][] = [
 ];
 
 function Landing({ onStart }: { onStart: (s: Session) => void }) {
-  const [address, setAddress] = useState(import.meta.env.VITE_DEFAULT_CONTRACT ?? '');
+  const [address, setAddress] = useState(import.meta.env.VITE_DEFAULT_CONTRACT ?? vault.lastEvent());
   const demo = useAction();
   const net = useAction();
 

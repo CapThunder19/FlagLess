@@ -7,6 +7,7 @@ const ALWAYS_PUBLIC: Record<string, string[]> = {
   proveHardSkill: ['skill nullifier', 'attestation +1'],
   createChallenge: ['title · puzzle · points', 'fingerprint H(id, flag)'],
   closeChallenge: ['challenge closed'],
+  deploy: ['contract + 4 verifier keys', 'organizer key H(sk)'],
 };
 
 const time = (d: Date) => d.toLocaleTimeString([], { hour12: false });

@@ -10,6 +10,7 @@ const K = {
   secret: 'flagless:secret-key',
   solves: (addr: string) => `flagless:solves:${addr.toLowerCase()}`,
   flags: (addr: string) => `flagless:organizer-flags:${addr.toLowerCase()}`,
+  lastEvent: 'flagless:last-event',
 };
 
 const read = (key: string): string | null => {
@@ -29,6 +30,15 @@ const write = (key: string, value: string): void => {
 };
 
 export const vault = {
+  /** The last event deployed or joined on this device, to prefill the join box. */
+  lastEvent(): string {
+    return read(K.lastEvent) ?? '';
+  },
+
+  saveLastEvent(addr: string): void {
+    write(K.lastEvent, addr);
+  },
+
   secretKey(): Uint8Array {
     const stored = read(K.secret);
     if (stored && /^[0-9a-f]{64}$/.test(stored)) return fromHex(stored);
