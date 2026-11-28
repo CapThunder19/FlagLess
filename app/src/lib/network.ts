@@ -246,15 +246,27 @@ declare global {
   }
 }
 
+const isWallet = (w: unknown): w is InitialAPI =>
+  !!w && typeof w === 'object' && typeof (w as InitialAPI).connect === 'function';
+
+/** Prefer a wallet on the 4.x connector API; otherwise take any wallet that can connect. */
 const getFirstCompatibleWallet = (): InitialAPI | undefined => {
   if (!window.midnight) return undefined;
-  return Object.values(window.midnight).find(
-    (wallet): wallet is InitialAPI =>
-      !!wallet &&
-      typeof wallet === 'object' &&
-      'apiVersion' in wallet &&
-      semver.satisfies((wallet as InitialAPI).apiVersion, COMPATIBLE_CONNECTOR_API_VERSION),
+  const wallets = Object.values(window.midnight).filter(isWallet);
+  return (
+    wallets.find((w) => {
+      const v = semver.coerce(String(w.apiVersion ?? ''));
+      return !!v && semver.satisfies(v, COMPATIBLE_CONNECTOR_API_VERSION);
+    }) ?? wallets[0]
   );
+};
+
+const describeInjected = (): string => {
+  const entries = Object.entries(window.midnight ?? {});
+  if (entries.length === 0) return 'window.midnight is empty — is Lace enabled for this site? Try reloading the page.';
+  return `Found: ${entries
+    .map(([k, w]) => `${k} (name=${(w as InitialAPI)?.name ?? '?'}, api=${(w as InitialAPI)?.apiVersion ?? '?'}, connect=${typeof (w as InitialAPI)?.connect})`)
+    .join('; ')}`;
 };
 
 const connectToWallet = (networkId: string): Promise<ConnectedAPI> =>
@@ -263,7 +275,10 @@ const connectToWallet = (networkId: string): Promise<ConnectedAPI> =>
       map(() => getFirstCompatibleWallet()),
       filter((api): api is InitialAPI => !!api),
       take(1),
-      timeout({ first: 3_000, with: () => throwError(() => new Error('Could not find the Lace wallet extension.')) }),
+      timeout({
+        first: 10_000,
+        with: () => throwError(() => new Error(`Could not find the Lace wallet extension. ${describeInjected()}`)),
+      }),
       concatMap(async (initialAPI) => initialAPI.connect(networkId)),
       timeout({ first: 30_000, with: () => throwError(() => new Error('Lace wallet did not respond.')) }),
       catchError((error) => throwError(() => (error instanceof Error ? error : new Error('Wallet not authorized')))),

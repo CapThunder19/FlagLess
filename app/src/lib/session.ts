@@ -45,9 +45,46 @@ export interface Session {
   switchIdentity?(name: string): void;
 }
 
+/**
+ * Turn anything thrown by Compact, midnight-js or the wallet into a readable
+ * message. Shapes seen in practice (see midnight-examples battleship/ui errors.ts):
+ *  - Compact asserts: "failed assert: Wrong flag"
+ *  - DApp Connector errors: plain objects { type: "DAppConnectorAPIError", code, reason }
+ *  - Wallet (Effect) failures from balanceUnsealedTransaction: FiberFailure with an
+ *    empty message; the reason is in cause.failure (e.g. Wallet.InsufficientFunds)
+ *  - midnight-js errors wrapping any of the above in `cause`
+ */
+const dig = (err: unknown, depth: number): string | null => {
+  if (depth > 6 || err == null) return null;
+  if (typeof err === 'string') return err.length > 0 ? err : null;
+  if (typeof err !== 'object') return String(err);
+  const e = err as {
+    type?: unknown; code?: unknown; reason?: unknown; message?: unknown;
+    _tag?: unknown; failure?: unknown; defect?: unknown; cause?: unknown;
+  };
+  if (e.type === 'DAppConnectorAPIError' && typeof e.reason === 'string') {
+    return typeof e.code === 'string' ? `${e.reason} (${e.code})` : e.reason;
+  }
+  const inner = dig(e.failure, depth + 1) ?? dig(e.defect, depth + 1);
+  if (inner) return inner;
+  if (typeof e.message === 'string' && e.message.length > 0) {
+    const tag = typeof e._tag === 'string' ? `${e._tag}: ` : '';
+    return withHint(tag + e.message);
+  }
+  return dig(e.cause, depth + 1);
+};
+
+const withHint = (m: string): string =>
+  /InsufficientFunds|could not balance dust/i.test(m)
+    ? `${m} — the wallet needs more DUST for fees. Wait a few minutes for DUST to accrue, then retry.`
+    : m;
+
 export const errorMessage = (e: unknown): string => {
-  const raw = e instanceof Error ? e.message : String(e);
-  // Compact assertion failures look like "failed assert: Wrong flag"
-  const m = raw.match(/failed assert(?:ion)?:?\s*(.*)$/i);
-  return m ? m[1] : raw;
+  console.error('[flagless]', e);
+  const top = dig(e, 0) ?? 'Unknown error';
+  const assert = top.match(/failed assert(?:ion)?:?\s*(.*)$/i);
+  if (assert) return assert[1];
+  // midnight-js puts its own summary on top and the provider's failure in `cause`.
+  const cause = (e as { cause?: unknown })?.cause !== undefined ? dig((e as { cause?: unknown }).cause, 0) : null;
+  return cause && cause !== top ? `${top}\n\nCause: ${cause}` : top;
 };
