@@ -37,6 +37,12 @@ export function NetworkSteps() {
         </div>
       ))}
       {p.detail && <div className="step-hint">↳ {p.detail}</div>}
+      {secs > 240 && (
+        <div className="step-hint">
+          ↳ taking unusually long. click the Lace icon in Chrome's toolbar: it may be waiting for your approval. if
+          Lace is frozen or blank, its prover ran out of memory: close Chrome fully, reopen, and retry.
+        </div>
+      )}
     </div>
   );
 }
