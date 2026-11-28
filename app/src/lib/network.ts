@@ -234,9 +234,40 @@ const connectWaitingForUnlock = async (networkId: string): Promise<ConnectedAPI>
   }
 };
 
+/**
+ * Lace may accept connect() while locked and then reject the *next* call
+ * ("Wallet is locked"). Wrap every wallet method so a locked rejection at any
+ * step waits for the user to unlock, then retries that same call.
+ */
+const unlockRetrying = (api: ConnectedAPI): ConnectedAPI =>
+  new Proxy(api, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver);
+      if (typeof value !== 'function') return value;
+      return async (...args: unknown[]) => {
+        const deadline = Date.now() + UNLOCK_WAIT_MS;
+        for (;;) {
+          try {
+            return await value.apply(target, args);
+          } catch (e) {
+            if (!isLockedError(e) || Date.now() > deadline) {
+              noteWalletError(`Lace ${String(prop)}`, e);
+              throw e;
+            }
+            setProgress(
+              'Waiting for you to unlock Lace',
+              `Lace refused "${String(prop)}" because it is locked: click the Lace icon in Chrome's toolbar and enter your password. Retrying…`,
+            );
+            await new Promise((r) => setTimeout(r, 2500));
+          }
+        }
+      };
+    },
+  });
+
 const initializeProviders = async (): Promise<Providers> => {
   setProgress('Connecting to Lace', 'approve the connection in the Lace popup');
-  const connectedAPI = await connectWaitingForUnlock(NETWORK_ID);
+  const connectedAPI = unlockRetrying(await connectWaitingForUnlock(NETWORK_ID));
   setProgress('Reading wallet configuration');
   const config = await connectedAPI.getConfiguration();
   console.info('[flagless] wallet config', { networkId: config.networkId, indexer: config.indexerUri });

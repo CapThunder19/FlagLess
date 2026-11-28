@@ -3,7 +3,7 @@ import { progress$ } from '../lib/progress';
 import { useObservable } from '../hooks';
 
 const STEPS: { match: RegExp; label: string }[] = [
-  { match: /Connecting|Reading wallet/, label: 'connect lace' },
+  { match: /Connecting|Reading wallet|unlock/, label: 'connect lace' },
   { match: /Preparing|Looking up/, label: 'build transaction' },
   { match: /proof/i, label: 'generate zk proof' },
   { match: /DUST fee/, label: 'pay fee (dust)' },
