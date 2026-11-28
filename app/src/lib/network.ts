@@ -47,7 +47,7 @@ import {
   type FlaglessView,
 } from '@flagless/contract';
 import { inMemoryPrivateStateProvider } from './in-memory-private-state-provider';
-import { clearProgress, setProgress, traced } from './progress';
+import { noteWalletError, setProgress, traced } from './progress';
 import { vault } from './vault';
 import type { IdentityInfo, NewChallenge, Session, TxRecord } from './session';
 
@@ -238,7 +238,13 @@ const initializeProviders = async (): Promise<Providers> => {
       getEncryptionPublicKey: () => shieldedAddresses.shieldedEncryptionPublicKey as ledgerV9.EncPublicKey,
       balanceTx: async (tx: LedgerTransaction<'Unbound', 'v9'>): Promise<ledgerV9.FinalizedTransaction> => {
         setProgress('Lace is adding the DUST fee', 'approve the transaction in the Lace popup if asked');
-        const received = await connectedAPI.balanceUnsealedTransaction(rtToHex(tx.serialize()));
+        let received: { tx: string };
+        try {
+          received = await connectedAPI.balanceUnsealedTransaction(rtToHex(tx.serialize()));
+        } catch (e) {
+          noteWalletError('Lace balanceUnsealedTransaction', e);
+          throw e;
+        }
         return ledgerV9.Transaction.deserialize('signature', 'proof', 'binding', fromHex(received.tx));
       },
     }),
@@ -246,7 +252,12 @@ const initializeProviders = async (): Promise<Providers> => {
       async (tx: LedgerTransaction<'Finalized', 'v9'>): Promise<ledgerV9.TransactionId> => {
         setProgress('Submitting transaction');
         const serialized = tx.serialize();
-        await connectedAPI.submitTransaction(rtToHex(serialized));
+        try {
+          await connectedAPI.submitTransaction(rtToHex(serialized));
+        } catch (e) {
+          noteWalletError('Lace submitTransaction', e);
+          throw e;
+        }
         const id = ledgerV9.Transaction.deserialize('signature', 'proof', 'binding', serialized).identifiers()[0];
         setProgress('Waiting for the network to confirm', `tx ${String(id).slice(0, 16)}…`);
         return id;

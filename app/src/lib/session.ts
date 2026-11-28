@@ -1,5 +1,6 @@
 import type { Observable } from 'rxjs';
 import type { FlaglessView } from '@flagless/contract/view';
+import { takeWalletError } from './progress';
 import type { SolveNote } from '@flagless/contract/witnesses';
 
 export type Mode = 'demo' | 'network';
@@ -86,5 +87,7 @@ export const errorMessage = (e: unknown): string => {
   if (assert) return assert[1];
   // midnight-js puts its own summary on top and the provider's failure in `cause`.
   const cause = (e as { cause?: unknown })?.cause !== undefined ? dig((e as { cause?: unknown }).cause, 0) : null;
+  const wallet = takeWalletError();
+  if (wallet) return `${withHint(wallet)}\n\n(${top})`;
   return cause && cause !== top ? `${top}\n\nCause: ${cause}` : top;
 };

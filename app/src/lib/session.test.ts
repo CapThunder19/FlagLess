@@ -21,6 +21,17 @@ describe('errorMessage', () => {
     expect(msg).toContain('needs more DUST');
   });
 
+  it('shows the raw wallet error that midnight-js would otherwise redact', async () => {
+    const { noteWalletError } = await import('./progress');
+    noteWalletError('Lace balanceUnsealedTransaction', { type: 'DAppConnectorAPIError', code: 'InternalError', reason: 'Not enough DUST' });
+    const msg = errorMessage(new Error('balanceTx rejected the transaction.', { cause: new Error('') }));
+    expect(msg).toContain('Lace balanceUnsealedTransaction');
+    expect(msg).toContain('Not enough DUST');
+    expect(msg).toContain('InternalError');
+    // consumed once
+    expect(errorMessage(new Error('x'))).toBe('x');
+  });
+
   it('reads DApp connector errors', () => {
     expect(errorMessage({ type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' })).toBe(
       'User rejected (Rejected)',
