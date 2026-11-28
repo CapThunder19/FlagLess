@@ -12,6 +12,8 @@ Built for the **Midnight Buildathon on AKINDO — Wave 3**.
 
 **Demo event:** `31d7fcf89487a6ce2b5ab366d7c5f02287bc1d0be2b0f7c2347e1031bd20908d` (deployed at block 311632). It holds 3 hard challenges, all captured on-chain: 3 solves, 900 points on the pseudonymous scoreboard.
 
+**Private credential, on-chain:** the same player then proved "≥ 3 hard solves" for a verifier's request code (`4272456b…`) in transaction `eddcd83c3d23b568e4a2194e9cb1af1f21447b19d8e43f1ca57a48af5bc443d5` (block 312522). The contract now shows that request attested once. The 9,424-byte transaction does **not** contain the player's scoreboard pseudonym, so the verifier learns the claim and nothing about who made it.
+
 | First deployment | |
 |---|---|
 | Contract | `a4fa0777dfa162838057dab85029ab37bbed7ab86d11175fce584ca98f38540e` |
