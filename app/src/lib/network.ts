@@ -47,6 +47,7 @@ import {
   type FlaglessView,
 } from '@flagless/contract';
 import { inMemoryPrivateStateProvider } from './in-memory-private-state-provider';
+import { clearProgress, setProgress, traced } from './progress';
 import { vault } from './vault';
 import type { IdentityInfo, NewChallenge, Session, TxRecord } from './session';
 
@@ -111,6 +112,7 @@ export class NetworkSession implements Session {
   static async deploy(): Promise<NetworkSession> {
     const providers = await getProviders();
     const sk = vault.secretKey();
+    setProgress('Preparing deployment', 'building the deploy transaction with the 4 circuit verifier keys');
     const deployed = await deployContract(providers, {
       compiledContract: CompiledFlaglessContract,
       privateStateId: PSID,
@@ -123,6 +125,7 @@ export class NetworkSession implements Session {
   static async join(address: ContractAddress): Promise<NetworkSession> {
     const providers = await getProviders();
     const sk = vault.secretKey();
+    setProgress('Looking up the event on-chain');
     const found = await findDeployedContract(providers, {
       contractAddress: address,
       compiledContract: CompiledFlaglessContract,
@@ -199,8 +202,14 @@ let providersPromise: Promise<Providers> | undefined;
 const getProviders = (): Promise<Providers> => (providersPromise ??= initializeProviders());
 
 const initializeProviders = async (): Promise<Providers> => {
+  setProgress('Connecting to Lace', 'approve the connection in the Lace popup');
   const connectedAPI = await connectToWallet(NETWORK_ID);
+  setProgress('Reading wallet configuration');
   const config = await connectedAPI.getConfiguration();
+  console.info('[flagless] wallet config', { networkId: config.networkId, indexer: config.indexerUri });
+  if (config.networkId && config.networkId !== NETWORK_ID) {
+    throw new Error(`Lace is on "${config.networkId}" but Flagless expects "${NETWORK_ID}". Switch Lace's Midnight network.`);
+  }
   const shieldedAddresses = await connectedAPI.getShieldedAddresses();
   const zkConfigProvider = new FetchZkConfigProvider<CircuitKeys>(window.location.origin, {
     fetchFunc: fetch.bind(window),
@@ -215,25 +224,32 @@ const initializeProviders = async (): Promise<Providers> => {
   return {
     privateStateProvider: inMemoryPrivateStateProvider<PSI, FlaglessPrivateState>(),
     zkConfigProvider,
-    proofProvider,
-    publicDataProvider: indexerPublicDataProvider(
-      config.indexerUri,
-      config.indexerWsUri,
-      WebSocket as unknown as Parameters<typeof indexerPublicDataProvider>[2],
+    proofProvider: traced(proofProvider, () => 'Generating zero-knowledge proof in Lace'),
+    publicDataProvider: traced(
+      indexerPublicDataProvider(
+        config.indexerUri,
+        config.indexerWsUri,
+        WebSocket as unknown as Parameters<typeof indexerPublicDataProvider>[2],
+      ),
+      (m) => (m.startsWith('watchFor') ? 'Waiting for the network to confirm' : undefined),
     ),
     walletProvider: createLedger9WalletProvider({
       getCoinPublicKey: () => shieldedAddresses.shieldedCoinPublicKey as ledgerV9.CoinPublicKey,
       getEncryptionPublicKey: () => shieldedAddresses.shieldedEncryptionPublicKey as ledgerV9.EncPublicKey,
       balanceTx: async (tx: LedgerTransaction<'Unbound', 'v9'>): Promise<ledgerV9.FinalizedTransaction> => {
+        setProgress('Lace is adding the DUST fee', 'approve the transaction in the Lace popup if asked');
         const received = await connectedAPI.balanceUnsealedTransaction(rtToHex(tx.serialize()));
         return ledgerV9.Transaction.deserialize('signature', 'proof', 'binding', fromHex(received.tx));
       },
     }),
     midnightProvider: createLedger9MidnightProvider(
       async (tx: LedgerTransaction<'Finalized', 'v9'>): Promise<ledgerV9.TransactionId> => {
+        setProgress('Submitting transaction');
         const serialized = tx.serialize();
         await connectedAPI.submitTransaction(rtToHex(serialized));
-        return ledgerV9.Transaction.deserialize('signature', 'proof', 'binding', serialized).identifiers()[0];
+        const id = ledgerV9.Transaction.deserialize('signature', 'proof', 'binding', serialized).identifiers()[0];
+        setProgress('Waiting for the network to confirm', `tx ${String(id).slice(0, 16)}…`);
+        return id;
       },
     ),
     config: { networkId: NETWORK_ID, ttlSeconds: TX_TTL_SECONDS },

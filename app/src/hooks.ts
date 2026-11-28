@@ -27,6 +27,7 @@ export function useAction() {
       const { errorMessage } = await import('./lib/session');
       setError(errorMessage(e));
     } finally {
+      (await import('./lib/progress')).clearProgress();
       setBusy(false);
     }
   };

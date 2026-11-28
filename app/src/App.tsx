@@ -7,6 +7,7 @@ import { SkillProof } from './components/SkillProof';
 import { Organizer } from './components/Organizer';
 import { ChainInspector } from './components/ChainInspector';
 import { Logo } from './components/Logo';
+import { ProgressNote } from './components/ProgressNote';
 
 type Tab = 'challenges' | 'scoreboard' | 'skill' | 'organizer';
 
@@ -89,7 +90,7 @@ function Landing({ onStart }: { onStart: (s: Session) => void }) {
               Host a new event
             </button>
           </div>
-          {net.busy && <p className="hint">Waiting for Lace… approve the request in your wallet.</p>}
+          {net.busy && <ProgressNote />}
           {net.error && <p className="error">{net.error}</p>}
         </div>
       </section>
@@ -177,6 +178,7 @@ function Main({ session, onExit }: { session: Session; onExit: () => void }) {
         ))}
       </nav>
 
+      <ProgressNote />
       <div className="layout">
         <main>
           {!view || !me ? (
