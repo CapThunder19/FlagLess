@@ -15,8 +15,9 @@ Built for the **Midnight Buildathon on AKINDO — Wave 3**.
 | Contract | `a4fa0777dfa162838057dab85029ab37bbed7ab86d11175fce584ca98f38540e` |
 | Deploy transaction | `6640acd752fd073232485bb10a4b5edeebdeec6ec87036df11c8685c9d4b748e` |
 | Block | 311410 |
+| First private capture (`claim`) | `ac1bc6f8844534105a9cc3a4baf1e73e56aaffec950fe5025fa04f7d84731e0b` (block 311568) |
 
-Deployed from the Lace wallet with proofs generated locally in Lace (WASM prover). To join this event, run the app, choose **connect lace**, and paste the contract address.
+Deployed from the Lace wallet with proofs generated locally in Lace (WASM prover). The full loop (deploy → post a hard challenge → capture it with a zero-knowledge proof) has run on-chain. Decoding the live contract state from the Preview indexer shows the challenge fingerprint, one nullifier, and the solver's pseudonym, and **no flag anywhere**. To join this event, run the app, choose **connect lace**, and paste the contract address.
 
 ## The problem
 
