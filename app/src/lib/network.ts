@@ -269,6 +269,29 @@ const unlockRetrying = (api: ConnectedAPI): ConnectedAPI =>
     },
   });
 
+/**
+ * The indexer occasionally answers a state read with null for a contract that
+ * exists (its block and contract fields can race), which midnight-js turns into
+ * "No public state found". Re-ask a few times before giving up.
+ */
+const STATE_READS = new Set(['queryZSwapAndContractState', 'queryContractState', 'queryDeployContractState']);
+const retryEmptyStateReads = <T extends object>(provider: T): T =>
+  new Proxy(provider, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver);
+      if (typeof value !== 'function' || !STATE_READS.has(String(prop))) return value;
+      return async (...args: unknown[]) => {
+        for (let attempt = 1; ; attempt++) {
+          const result = await value.apply(target, args);
+          if (result !== null && result !== undefined) return result;
+          if (attempt >= 5) return result;
+          console.info(`[flagless] indexer returned no state for ${String(prop)}, retrying (${attempt}/4)`);
+          await new Promise((r) => setTimeout(r, 1500 * attempt));
+        }
+      };
+    },
+  });
+
 const initializeProviders = async (): Promise<Providers> => {
   setProgress('Connecting to Lace', 'approve the connection in the Lace popup');
   const connectedAPI = unlockRetrying(await connectWaitingForUnlock(NETWORK_ID));
@@ -294,10 +317,12 @@ const initializeProviders = async (): Promise<Providers> => {
     zkConfigProvider,
     proofProvider: traced(proofProvider, () => 'Generating zero-knowledge proof in Lace'),
     publicDataProvider: traced(
-      indexerPublicDataProvider(
-        config.indexerUri,
-        config.indexerWsUri,
-        WebSocket as unknown as Parameters<typeof indexerPublicDataProvider>[2],
+      retryEmptyStateReads(
+        indexerPublicDataProvider(
+          config.indexerUri,
+          config.indexerWsUri,
+          WebSocket as unknown as Parameters<typeof indexerPublicDataProvider>[2],
+        ),
       ),
       (m) => (m.startsWith('watchFor') ? 'Waiting for the network to confirm' : undefined),
     ),
