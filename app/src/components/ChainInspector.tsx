@@ -1,65 +1,113 @@
 import { useState } from 'react';
 import type { Mode, TxRecord } from '../lib/session';
+import { Icon } from './Icon';
+
+/** What each circuit publishes by design, regardless of the user's input. */
+const ALWAYS_PUBLIC: Record<string, string[]> = {
+  claim: ['One-time nullifier (unlinkable)', 'Hidden solve record (Merkle leaf)'],
+  proveHardSkill: ['Skill nullifier for this request', '+1 attestation on the request code'],
+  createChallenge: ['Title, puzzle and points', 'Flag fingerprint H(id, flag)'],
+  closeChallenge: ['Challenge marked closed'],
+};
+
+const NICE: Record<string, string> = {
+  claim: 'Capture flag',
+  proveHardSkill: 'Prove skill credential',
+  createChallenge: 'Post challenge',
+  closeChallenge: 'Close challenge',
+};
 
 export function ChainInspector({ tx, mode }: { tx: TxRecord | null; mode: Mode }) {
   const [raw, setRaw] = useState(false);
+  const kept = tx?.checks.filter((c) => !c.present) ?? [];
+  const shown = tx?.checks.filter((c) => c.present) ?? [];
+  const leaks = tx?.checks.filter((c) => c.present && !c.expected) ?? [];
+
   return (
-    <div className="card inspector">
-      <h3>What the chain saw</h3>
+    <div className="receipt">
+      <div className="receipt-head">
+        <Icon name="shield" />
+        <h3>Privacy receipt</h3>
+      </div>
+
       {!tx ? (
-        <p className="dim">Make a move — every transaction's public data shows up here, checked for leaks.</p>
+        <p className="dim small receipt-empty">
+          Capture a flag and this panel shows exactly what your transaction published, and what stayed on your
+          device.
+        </p>
       ) : (
         <>
-          <p className="mono">
-            {tx.circuit}() <span className="dim">· {tx.at.toLocaleTimeString()}</span>
-          </p>
+          <div className="receipt-tx">
+            <span>{NICE[tx.circuit] ?? tx.circuit}</span>
+            <span className="mono dim">{tx.at.toLocaleTimeString()}</span>
+          </div>
           {tx.txId && (
-            <p className="mono dim" title={tx.txId}>
-              tx {tx.txId.slice(0, 20)}…
+            <p className="mono dim small" title={tx.txId}>
+              tx {tx.txId.slice(0, 24)}…
             </p>
           )}
+
           {tx.checks.length > 0 && (
-            <ul className="checks">
-              {tx.checks.map((c) => {
-                const good = c.present === c.expected;
-                return (
-                  <li key={c.label} className={good ? 'good' : 'bad'}>
-                    <span className="mark">{c.present ? '●' : '○'}</span>
-                    <span>{c.label}</span>
-                    <span className="verdict-text">
-                      {c.present ? 'public' : 'hidden'}
-                      {!good && ' ⚠'}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className={`verdict-banner ${leaks.length ? 'bad' : 'good'}`}>
+              <Icon name={leaks.length ? 'x' : 'check'} size={16} />
+              {leaks.length ? `${leaks.length} unexpected value(s) published` : 'No secrets leaked'}
+            </div>
           )}
+
+          {kept.length > 0 && (
+            <div className="receipt-col">
+              <h4>
+                <Icon name="device" size={14} /> Stayed on your device
+              </h4>
+              <ul>
+                {kept.map((c) => (
+                  <li key={c.label} className="kept">
+                    <Icon name="lock" size={14} /> {c.label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="receipt-col">
+            <h4>
+              <Icon name="globe" size={14} /> Published on-chain
+            </h4>
+            <ul>
+              {shown.map((c) => (
+                <li key={c.label} className={c.expected ? 'pub' : 'leak'}>
+                  <Icon name={c.expected ? 'eye' : 'x'} size={14} /> {c.label}
+                  {c.expected && <span className="dim small"> (you opted in)</span>}
+                </li>
+              ))}
+              {(ALWAYS_PUBLIC[tx.circuit] ?? []).map((l) => (
+                <li key={l} className="pub">
+                  <Icon name="eye" size={14} /> {l}
+                </li>
+              ))}
+            </ul>
+          </div>
+
           {tx.publicData && (
             <>
-              <button className="btn tiny ghost" onClick={() => setRaw(!raw)}>
-                {raw ? 'Hide' : 'Show'} raw public data ({Math.round(tx.publicData.length / 1024)} KB)
+              <button className="linkish small" onClick={() => setRaw(!raw)}>
+                {raw ? 'Hide' : 'Inspect'} raw transaction data ({Math.max(1, Math.round(tx.publicData.length / 1024))} KB)
               </button>
               {raw && <pre className="raw mono">{tx.publicData.slice(0, 6000)}</pre>}
             </>
           )}
+          {mode === 'demo' && (
+            <p className="dim small receipt-note">
+              Demo mode checks the real circuit's public transcript for your secret values, byte for byte.
+            </p>
+          )}
           {mode === 'network' && (
-            <p className="dim small">
-              The flag and your secret key were private inputs to a proof generated by your wallet. Only the proof and
-              the disclosed values above reached the network.
+            <p className="dim small receipt-note">
+              Your flag and secret key were private inputs to a proof generated by your wallet.
             </p>
           )}
         </>
       )}
-      <div className="legend dim small">
-        <p>
-          <strong>Never public:</strong> flags, your secret key, which challenges back a skill proof.
-        </p>
-        <p>
-          <strong>Public by design:</strong> challenge fingerprints, one-time nullifiers, and your pseudonym only if you
-          join the scoreboard.
-        </p>
-      </div>
     </div>
   );
 }

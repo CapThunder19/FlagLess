@@ -2,6 +2,9 @@ import { useState } from 'react';
 import type { FlaglessView } from '@flagless/contract/view';
 import type { IdentityInfo, Session } from '../lib/session';
 import { useAction } from '../hooks';
+import { toast } from '../lib/toast';
+import { Icon } from './Icon';
+import { NetworkSteps } from './NetworkSteps';
 
 type Props = { session: Session; view: FlaglessView; me: IdentityInfo; isOrganizer: boolean };
 
@@ -11,6 +14,7 @@ export function Organizer({ session, view, me, isOrganizer }: Props) {
   const [points, setPoints] = useState('300');
   const [hard, setHard] = useState(true);
   const [created, setCreated] = useState<{ id: bigint; flag: string } | null>(null);
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const act = useAction();
   const closeAct = useAction();
 
@@ -20,117 +24,173 @@ export function Organizer({ session, view, me, isOrganizer }: Props) {
       setCreated(r);
       setTitle('');
       setPrompt('');
+      toast('success', `Challenge #${r.id} posted`, 'Only its fingerprint went on-chain.');
     });
+
+  const copy = (text: string) => {
+    navigator.clipboard?.writeText(text);
+    toast('info', 'Copied');
+  };
 
   return (
     <section>
-      <div className="section-head">
-        <h2>Organizer</h2>
-        <p className="dim">
-          Only the event's organizer key can post or close challenges.
-          {session.mode === 'demo' && !isOrganizer && ' Switch to "Organizer" at the top to try it.'}
-        </p>
+      <div className="page-head">
+        <div>
+          <h2>Organizer</h2>
+          <p className="dim">Post puzzles and keep their flags. Only the event's organizer key can post or close challenges.</p>
+        </div>
+        <span className={`role-chip ${isOrganizer ? 'ok' : ''}`}>
+          <Icon name={isOrganizer ? 'check' : 'lock'} size={14} /> {isOrganizer ? 'You are the organizer' : 'Read-only'}
+        </span>
       </div>
 
-      <div className="card">
-        <h3>Post a challenge</h3>
-        <p className="dim">
-          Flagless generates a 256-bit random flag for you — short guessable flags could be brute-forced against the
-          public fingerprint. Hide the flag inside your puzzle; only its fingerprint goes on-chain.
-        </p>
-        <label className="field">
-          <span>Title</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Hidden in plain sight" />
-        </label>
-        <label className="field">
-          <span>Puzzle (public)</span>
-          <textarea
-            rows={4}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe the challenge, link files, give hints…"
-          />
-        </label>
-        <div className="row">
-          <label className="field small">
-            <span>Points</span>
-            <input type="number" min={1} value={points} onChange={(e) => setPoints(e.target.value)} />
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={hard} onChange={(e) => setHard(e.target.checked)} /> Hard (counts toward skill
-            proofs)
-          </label>
-        </div>
-        <button className="btn primary" disabled={act.busy || !title.trim() || !prompt.trim() || !(Number(points) > 0)} onClick={create}>
-          {act.busy ? 'Posting…' : 'Generate flag & post'}
-        </button>
-        {act.error && <p className="error">{act.error}</p>}
-        {created && (
-          <div className="secret">
-            <p>
-              <strong>Challenge #{created.id.toString()} posted.</strong> Its flag — saved only on this device:
+      {!isOrganizer && (
+        <div className="notice">
+          <Icon name="lock" />
+          <div>
+            <strong>Only the organizer can post here.</strong>
+            <p className="dim small">
+              {session.mode === 'demo'
+                ? 'Switch "Playing as" to Organizer at the top to try it. If you post as a player, the contract rejects it.'
+                : 'The organizer is whoever deployed this event. The contract checks their secret key inside a proof.'}
             </p>
-            <div className="copybox">
-              <code className="mono">{created.flag}</code>
-              <button className="btn tiny" onClick={() => navigator.clipboard?.writeText(created.flag)}>
-                Copy
-              </button>
+          </div>
+        </div>
+      )}
+
+      <div className="two-col">
+        <div className="card">
+          <h3>Post a challenge</h3>
+          <label className="field">
+            <span>Title</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Hidden in plain sight" />
+          </label>
+          <label className="field">
+            <span>Puzzle (public)</span>
+            <textarea
+              rows={5}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="Describe the challenge, link files, give hints…"
+            />
+          </label>
+          <div className="row">
+            <label className="field small">
+              <span>Points</span>
+              <input type="number" min={1} value={points} onChange={(e) => setPoints(e.target.value)} />
+            </label>
+            <div className="field">
+              <span>Difficulty</span>
+              <div className="segmented" role="radiogroup" aria-label="Difficulty">
+                <button role="radio" aria-checked={!hard} className={!hard ? 'on' : ''} onClick={() => setHard(false)}>
+                  Warm-up
+                </button>
+                <button role="radio" aria-checked={hard} className={hard ? 'on' : ''} onClick={() => setHard(true)}>
+                  Hard
+                </button>
+              </div>
             </div>
           </div>
-        )}
-      </div>
+          <p className="dim small">
+            <Icon name="bolt" size={13} /> Flagless generates a 256-bit random flag. Short flags could be brute-forced
+            against the public fingerprint. Hard challenges count toward skill credentials.
+          </p>
+          {act.busy && session.mode === 'network' && <NetworkSteps compact />}
+          <button
+            className="btn primary"
+            disabled={act.busy || !title.trim() || !prompt.trim() || !(Number(points) > 0)}
+            onClick={create}
+          >
+            {act.busy ? (
+              <>
+                <span className="spinner" /> Posting…
+              </>
+            ) : (
+              <>
+                <Icon name="flag" size={16} /> Generate flag &amp; post
+              </>
+            )}
+          </button>
+          {act.error && <p className="error">{act.error}</p>}
+          {created && (
+            <div className="secret">
+              <p>
+                <Icon name="lock" size={14} /> <strong>Flag for #{created.id.toString()}</strong>. Saved only on this
+                device. Hide it inside your puzzle.
+              </p>
+              <div className="copybox">
+                <code className="mono">{created.flag}</code>
+                <button className="icon-btn" aria-label="Copy flag" onClick={() => copy(created.flag)}>
+                  <Icon name="copy" size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
-      <div className="card">
-        <h3>Your challenges</h3>
-        {view.challenges.length === 0 ? (
-          <p className="dim">None yet.</p>
-        ) : (
-          <table className="board">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Title</th>
-                <th>Flag (only you see this)</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+        <div className="card">
+          <h3>Event challenges</h3>
+          {view.challenges.length === 0 ? (
+            <p className="dim">None yet.</p>
+          ) : (
+            <ul className="orglist">
               {view.challenges.map((c) => {
                 const f = me.organizerFlags.find((x) => x.id === c.id)?.flag;
+                const key = c.id.toString();
+                const show = revealed.has(key);
                 return (
-                  <tr key={c.id.toString()}>
-                    <td>{c.id.toString()}</td>
-                    <td>
-                      {c.title} {c.hard && <span className="tag hard">hard</span>}
-                    </td>
-                    <td className="mono dim flagcell" title={f}>
-                      {f ? `${f.slice(0, 18)}…` : '—'}
-                      {f && (
-                        <button className="btn tiny ghost" onClick={() => navigator.clipboard?.writeText(f)}>
-                          Copy
-                        </button>
+                  <li key={key}>
+                    <div className="orglist-main">
+                      <span className="cid">#{key}</span>
+                      <strong>{c.title}</strong>
+                      <span className={`diff ${c.hard ? 'hard' : 'easy'}`}>{c.hard ? 'Hard' : 'Warm-up'}</span>
+                      {!c.open && <span className="pill">closed</span>}
+                    </div>
+                    <div className="orglist-flag">
+                      {f ? (
+                        <>
+                          <code className="mono small">{show ? f : 'flag{••••••••••••••••}'}</code>
+                          <button
+                            className="icon-btn"
+                            aria-label={show ? 'Hide flag' : 'Show flag'}
+                            onClick={() => {
+                              const n = new Set(revealed);
+                              if (show) n.delete(key);
+                              else n.add(key);
+                              setRevealed(n);
+                            }}
+                          >
+                            <Icon name={show ? 'eyeOff' : 'eye'} size={15} />
+                          </button>
+                          <button className="icon-btn" aria-label="Copy flag" onClick={() => copy(f)}>
+                            <Icon name="copy" size={15} />
+                          </button>
+                        </>
+                      ) : (
+                        <span className="dim small">flag not on this device</span>
                       )}
-                    </td>
-                    <td className="num">
-                      {c.open ? (
+                      {c.open && isOrganizer && (
                         <button
                           className="btn tiny"
                           disabled={closeAct.busy}
-                          onClick={() => closeAct.run(() => session.closeChallenge(c.id))}
+                          onClick={() =>
+                            closeAct.run(async () => {
+                              await session.closeChallenge(c.id);
+                              toast('info', `Challenge #${key} closed`);
+                            })
+                          }
                         >
                           Close
                         </button>
-                      ) : (
-                        <span className="tag">closed</span>
                       )}
-                    </td>
-                  </tr>
+                    </div>
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
-        )}
-        {closeAct.error && <p className="error">{closeAct.error}</p>}
+            </ul>
+          )}
+          {closeAct.error && <p className="error">{closeAct.error}</p>}
+        </div>
       </div>
     </section>
   );

@@ -1,24 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { firstValueFrom } from 'rxjs';
-import { formatFlag, generateFlag, toHex, fromHex } from '@flagless/contract/flags';
+import { formatFlag, generateFlag, toHex } from '@flagless/contract/flags';
 import { DemoSession } from './demo';
+import { autoSolve } from './autosolve';
 import type { TxRecord } from './session';
 
 /** Solve each demo puzzle exactly as a player would, from its public prompt. */
 const solve = (title: string, prompt: string): string => {
-  const body = prompt.split('\n\n')[1].trim();
-  switch (title) {
-    case 'Warm-up: Base64':
-      return atob(body);
-    case 'Mirror, mirror':
-      return `flag{${body.split('').reverse().join('')}}`;
-    case 'Single-byte XOR':
-      return formatFlag(fromHex(body).map((b) => b ^ 0x5a));
-    case 'Big number':
-      return `flag{${BigInt(body).toString(16).padStart(64, '0')}}`;
-    default:
-      throw new Error(`unknown puzzle ${title}`);
-  }
+  const f = autoSolve(title, prompt);
+  if (!f) throw new Error(`unknown puzzle ${title}`);
+  return f;
 };
 
 const allChecksPass = (tx: TxRecord | null) => {

@@ -7,14 +7,28 @@ import { SkillProof } from './components/SkillProof';
 import { Organizer } from './components/Organizer';
 import { ChainInspector } from './components/ChainInspector';
 import { Logo } from './components/Logo';
-import { ProgressNote } from './components/ProgressNote';
+import { Icon, type IconName } from './components/Icon';
+import { Identicon } from './components/Identicon';
+import { NetworkSteps } from './components/NetworkSteps';
+import { ProofFlow } from './components/ProofFlow';
+import { Toaster } from './components/Toaster';
+import { toast } from './lib/toast';
 
 type Tab = 'challenges' | 'scoreboard' | 'skill' | 'organizer';
 
+const REPO = 'https://github.com/CapThunder19/FlagLess';
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
-  return session ? <Main session={session} onExit={() => setSession(null)} /> : <Landing onStart={setSession} />;
+  return (
+    <>
+      {session ? <Main session={session} onExit={() => setSession(null)} /> : <Landing onStart={setSession} />}
+      <Toaster />
+    </>
+  );
 }
+
+// ------------------------------------------------------------------ landing ---
 
 function Landing({ onStart }: { onStart: (s: Session) => void }) {
   const [address, setAddress] = useState(import.meta.env.VITE_DEFAULT_CONTRACT ?? '');
@@ -32,54 +46,123 @@ function Landing({ onStart }: { onStart: (s: Session) => void }) {
       const { NetworkSession } = await import('./lib/network');
       const addr = address.trim();
       if (mode === 'join' && !/^[0-9a-fA-F]{64,}$/.test(addr)) throw new Error('Paste a contract address (hex)');
-      onStart(mode === 'deploy' ? await NetworkSession.deploy() : await NetworkSession.join(addr));
+      const s = mode === 'deploy' ? await NetworkSession.deploy() : await NetworkSession.join(addr);
+      toast('success', mode === 'deploy' ? 'Event deployed on Midnight' : 'Joined event');
+      onStart(s);
     });
 
   return (
     <div className="landing">
-      <header className="landing-head">
+      <nav className="landing-nav">
         <Logo />
-      </header>
-      <section className="hero">
-        <p className="eyebrow">Zero-knowledge CTF on Midnight</p>
-        <h1>
-          Prove you captured the flag.
-          <br />
-          <span className="muted">Without revealing it.</span>
-        </h1>
-        <p className="lede">
-          On a transparent blockchain, submitting a puzzle answer means giving it away — anyone watching can copy it
-          and claim your reward. Flagless lets you prove you know the answer with a zero-knowledge proof, stay
-          pseudonymous, and turn your solves into a private skill credential.
-        </p>
-      </section>
+        <div className="nav-links">
+          <span className="pill">
+            <Icon name="chain" size={13} /> Built on Midnight
+          </span>
+          <a className="icon-btn" href={REPO} target="_blank" rel="noreferrer" aria-label="Source on GitHub">
+            <Icon name="github" />
+          </a>
+        </div>
+      </nav>
 
-      <section className="start-grid">
-        <div className="card start">
-          <h2>Try the demo</h2>
-          <p>
-            The real compiled contract runs in your browser. Switch between an organizer and two players, solve
-            puzzles, and inspect exactly what each transaction would publish.
+      <section className="hero">
+        <div className="hero-copy">
+          <span className="eyebrow">
+            <Icon name="shield" size={14} /> Zero-knowledge capture-the-flag
+          </span>
+          <h1>
+            Prove you captured the flag.
+            <br />
+            <span className="grad">Never reveal it.</span>
+          </h1>
+          <p className="lede">
+            On a public blockchain, submitting an answer gives it away to every bot watching. Flagless proves you know
+            it with a zero-knowledge proof, keeps you pseudonymous, and turns your solves into a private skill
+            credential.
           </p>
-          <button className="btn primary" disabled={demo.busy} onClick={startDemo}>
-            {demo.busy ? 'Starting…' : 'Start demo'}
-          </button>
+          <div className="cta-row">
+            <button className="btn primary lg" disabled={demo.busy} onClick={startDemo}>
+              {demo.busy ? (
+                <>
+                  <span className="spinner" /> Loading circuits…
+                </>
+              ) : (
+                <>
+                  <Icon name="flag" /> Play the demo
+                </>
+              )}
+            </button>
+            <a className="btn lg ghost" href="#testnet">
+              <Icon name="chain" /> Use Midnight testnet
+            </a>
+          </div>
+          <p className="dim small">The demo runs the real compiled contract in your browser. No wallet needed.</p>
           {demo.error && <p className="error">{demo.error}</p>}
         </div>
+        <ProofFlow />
+      </section>
 
-        <div className="card start">
-          <h2>Use Midnight</h2>
-          <p>
-            Real transactions with the Lace wallet. Your wallet generates the proofs locally — the flag never leaves
-            this device.
+      <section className="compare">
+        <div className="compare-col bad">
+          <h3>
+            <Icon name="x" /> Any transparent chain
+          </h3>
+          <ol>
+            <li>You submit <code>flag{'{…}'}</code> to the contract</li>
+            <li>A bot reads it from the pending transactions</li>
+            <li>It resubmits with a higher fee and takes your reward</li>
+          </ol>
+        </div>
+        <div className="compare-col good">
+          <h3>
+            <Icon name="check" /> Flagless on Midnight
+          </h3>
+          <ol>
+            <li>Your device proves you know the flag behind a public fingerprint</li>
+            <li>The chain sees a proof and a one-time nullifier, never the flag</li>
+            <li>A copied transaction can only ever credit you, once</li>
+          </ol>
+        </div>
+      </section>
+
+      <section className="features">
+        {(
+          [
+            ['lock', 'Answers stay secret', 'Only H(id, flag) is on-chain. Flags are 256-bit random, so they cannot be guessed.'],
+            ['ghost', 'Play as a pseudonym', 'Your score is tied to a key-derived pseudonym, or to nothing at all in ghost mode.'],
+            ['badge', 'Private credentials', 'Prove "≥ 3 hard solves" to a recruiter without revealing who you are or which ones.'],
+            ['shield', 'Verifiable privacy', 'Every transaction gets a receipt that checks its public data for your secrets.'],
+          ] as [IconName, string, string][]
+        ).map(([icon, title, body]) => (
+          <div className="feature" key={title}>
+            <span className="feature-icon">
+              <Icon name={icon} size={20} />
+            </span>
+            <h3>{title}</h3>
+            <p>{body}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="card network-card" id="testnet">
+        <div>
+          <h2>
+            <Icon name="chain" /> Play on Midnight testnet
+          </h2>
+          <p className="dim">
+            Real transactions through the Lace wallet on Midnight Preview. Lace generates the proofs, so your flag
+            never leaves this device. You need tNIGHT from the faucet with DUST generation turned on.
           </p>
+        </div>
+        <div className="network-actions">
           <label className="field">
             <span>Event contract address</span>
             <input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="paste to join an existing event"
+              placeholder="Paste an address to join an event"
               spellCheck={false}
+              className="mono"
             />
           </label>
           <div className="row">
@@ -87,39 +170,27 @@ function Landing({ onStart }: { onStart: (s: Session) => void }) {
               Join event
             </button>
             <button className="btn" disabled={net.busy} onClick={() => startNetwork('deploy')}>
-              Host a new event
+              <Icon name="plus" size={16} /> Host a new event
             </button>
           </div>
-          {net.busy && <ProgressNote />}
-          {net.error && <p className="error">{net.error}</p>}
+          {net.busy && <NetworkSteps />}
+          {net.error && <p className="error start-error">{net.error}</p>}
         </div>
       </section>
 
-      <section className="how">
-        <div>
-          <span className="step">1</span>
-          <h3>Organizer posts a fingerprint</h3>
-          <p>Only H(id, flag) goes on-chain. The flag itself is never stored anywhere.</p>
-        </div>
-        <div>
-          <span className="step">2</span>
-          <h3>You prove, not reveal</h3>
-          <p>Your device proves "I know the value behind this fingerprint". The chain sees a proof, not the flag.</p>
-        </div>
-        <div>
-          <span className="step">3</span>
-          <h3>Copying gets nothing</h3>
-          <p>Proofs are bound to your secret key, and a nullifier stops anyone claiming twice.</p>
-        </div>
-        <div>
-          <span className="step">4</span>
-          <h3>Skill, privately</h3>
-          <p>Prove "I solved 3 hard challenges" to anyone — without revealing who you are or which ones.</p>
-        </div>
-      </section>
+      <footer className="landing-foot dim small">
+        Flagless · Midnight Buildathon, Wave 3 ·{' '}
+        <a href={REPO} target="_blank" rel="noreferrer">
+          source
+        </a>
+      </footer>
     </div>
   );
 }
+
+// ---------------------------------------------------------------------- app ---
+
+const ROLE_COLORS: Record<string, string> = { Organizer: 'amber', Alice: 'violet', Bob: 'teal', You: 'violet' };
 
 function Main({ session, onExit }: { session: Session; onExit: () => void }) {
   const [tab, setTab] = useState<Tab>('challenges');
@@ -127,12 +198,13 @@ function Main({ session, onExit }: { session: Session; onExit: () => void }) {
   const me = useObservable(session.identity$, undefined);
   const lastTx = useObservable(session.lastTx$, null);
   const isOrganizer = !!me?.isOrganizer;
+  const solved = me?.solves.length ?? 0;
 
-  const tabs: [Tab, string][] = [
-    ['challenges', 'Challenges'],
-    ['scoreboard', 'Scoreboard'],
-    ['skill', 'Skill proof'],
-    ['organizer', 'Organizer'],
+  const tabs: [Tab, string, IconName, string?][] = [
+    ['challenges', 'Challenges', 'flag', view ? `${solved}/${view.challenges.length}` : undefined],
+    ['scoreboard', 'Scoreboard', 'trophy', view ? String(view.scoreboard.length) : undefined],
+    ['skill', 'Credential', 'badge'],
+    ['organizer', 'Organizer', isOrganizer ? 'plus' : 'lock'],
   ];
 
   return (
@@ -141,48 +213,70 @@ function Main({ session, onExit }: { session: Session; onExit: () => void }) {
         <button className="logo-btn" onClick={onExit} title="Back to start">
           <Logo />
         </button>
-        <div className="meta">
-          <span className={`badge ${session.mode}`}>{session.mode === 'demo' ? 'Demo · in-browser' : 'Midnight network'}</span>
-          <span className="mono dim" title={session.address}>
-            event {short(session.address, 8)}
-          </span>
-          {session.mode === 'network' && (
-            <button className="btn tiny" onClick={() => navigator.clipboard?.writeText(session.address)}>
-              Copy address
+        <div className="event-chip">
+          <span className={`live-dot ${session.mode}`} aria-hidden="true" />
+          <span>{session.mode === 'demo' ? 'Demo event' : 'Midnight Preview'}</span>
+          {session.mode === 'demo' ? (
+            <span className="mono dim addr">local ledger</span>
+          ) : (
+            <button
+              className="mono dim addr"
+              title={`Event contract: ${session.address}`}
+              onClick={() => {
+                navigator.clipboard?.writeText(session.address);
+                toast('info', 'Event address copied');
+              }}
+            >
+              {short(session.address, 6)} <Icon name="copy" size={12} />
             </button>
           )}
         </div>
+
         <div className="who">
           {session.identities && session.switchIdentity ? (
-            <div className="segmented" role="tablist" aria-label="Play as">
-              {session.identities.map((n) => (
-                <button key={n} className={me?.name === n ? 'on' : ''} onClick={() => session.switchIdentity!(n)}>
-                  {n}
-                </button>
-              ))}
+            <div className="playing-as">
+              <span className="dim small">Playing as</span>
+              <div className="role-switch" role="radiogroup" aria-label="Playing as">
+                {session.identities.map((n) => (
+                  <button
+                    key={n}
+                    role="radio"
+                    aria-checked={me?.name === n}
+                    className={`${me?.name === n ? 'on' : ''} ${ROLE_COLORS[n] ?? ''}`}
+                    onClick={() => session.switchIdentity!(n)}
+                  >
+                    <span className="role-avatar">{n[0]}</span>
+                    {n}
+                  </button>
+                ))}
+              </div>
             </div>
           ) : null}
           {me && (
-            <span className="mono dim" title={`Your pseudonym: ${me.pseudonym}`}>
-              you = {short(me.pseudonym)}
+            <span className="me-chip" title={`Your pseudonym: ${me.pseudonym}`}>
+              <Identicon hex={me.pseudonym} size={22} />
+              <span className="mono small">{short(me.pseudonym, 5)}</span>
             </span>
           )}
         </div>
       </header>
 
-      <nav className="tabs">
-        {tabs.map(([t, label]) => (
-          <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+      <nav className="tabs" role="tablist">
+        {tabs.map(([t, label, icon, badge]) => (
+          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+            <Icon name={icon} size={16} />
             {label}
+            {badge !== undefined && <span className="tab-badge">{badge}</span>}
           </button>
         ))}
       </nav>
 
-      <ProgressNote />
       <div className="layout">
         <main>
           {!view || !me ? (
-            <div className="card">Loading contract state…</div>
+            <div className="empty">
+              <span className="spinner" /> Loading contract state…
+            </div>
           ) : tab === 'challenges' ? (
             <Challenges session={session} view={view} me={me} />
           ) : tab === 'scoreboard' ? (
