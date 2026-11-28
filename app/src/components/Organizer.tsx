@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import type { FlaglessView } from '@flagless/contract/view';
 import type { IdentityInfo, Session } from '../lib/session';
-import { useAction } from '../hooks';
-import { toast } from '../lib/toast';
-import { Icon } from './Icon';
+import { useAction, useCopy } from '../hooks';
 import { NetworkSteps } from './NetworkSteps';
+import { Term } from './Term';
 
 type Props = { session: Session; view: FlaglessView; me: IdentityInfo; isOrganizer: boolean };
 
@@ -15,6 +14,7 @@ export function Organizer({ session, view, me, isOrganizer }: Props) {
   const [hard, setHard] = useState(true);
   const [created, setCreated] = useState<{ id: bigint; flag: string } | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const [copied, copy] = useCopy();
   const act = useAction();
   const closeAct = useAction();
 
@@ -24,135 +24,108 @@ export function Organizer({ session, view, me, isOrganizer }: Props) {
       setCreated(r);
       setTitle('');
       setPrompt('');
-      toast('success', `Challenge #${r.id} posted`, 'Only its fingerprint went on-chain.');
     });
 
-  const copy = (text: string) => {
-    navigator.clipboard?.writeText(text);
-    toast('info', 'Copied');
-  };
-
   return (
-    <section>
-      <div className="page-head">
-        <div>
-          <h2>Organizer</h2>
-          <p className="dim">Post puzzles and keep their flags. Only the event's organizer key can post or close challenges.</p>
-        </div>
-        <span className={`role-chip ${isOrganizer ? 'ok' : ''}`}>
-          <Icon name={isOrganizer ? 'check' : 'lock'} size={14} /> {isOrganizer ? 'You are the organizer' : 'Read-only'}
-        </span>
-      </div>
-
+    <div className="stack">
       {!isOrganizer && (
-        <div className="notice">
-          <Icon name="lock" />
-          <div>
-            <strong>Only the organizer can post here.</strong>
-            <p className="dim small">
-              {session.mode === 'demo'
-                ? 'Switch "Playing as" to Organizer at the top to try it. If you post as a player, the contract rejects it.'
-                : 'The organizer is whoever deployed this event. The contract checks their secret key inside a proof.'}
-            </p>
-          </div>
-        </div>
+        <p className="banner warn">
+          ⚠ read-only · only the organizer key can post.{' '}
+          {session.mode === 'demo' ? 'switch to [organizer] at the top right.' : 'the organizer is whoever deployed this event.'}
+        </p>
       )}
-
-      <div className="two-col">
-        <div className="card">
-          <h3>Post a challenge</h3>
-          <label className="field">
-            <span>Title</span>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Hidden in plain sight" />
+      <div className="duo">
+        <Term title="new challenge" right={<span className="dim">flag is generated for you</span>}>
+          <label className="prompt-line" htmlFor="t-title">
+            <span className="prompt-sign">$</span> title
           </label>
-          <label className="field">
-            <span>Puzzle (public)</span>
-            <textarea
-              rows={5}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Describe the challenge, link files, give hints…"
-            />
+          <input
+            id="t-title"
+            className="tinput"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Hidden in plain sight"
+          />
+          <label className="prompt-line" htmlFor="t-prompt">
+            <span className="prompt-sign">$</span> puzzle <span className="dim">(public)</span>
           </label>
-          <div className="row">
-            <label className="field small">
-              <span>Points</span>
-              <input type="number" min={1} value={points} onChange={(e) => setPoints(e.target.value)} />
+          <textarea
+            id="t-prompt"
+            className="tinput"
+            rows={4}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Describe the challenge, link files, give hints…"
+          />
+          <div className="opts-row">
+            <label className="prompt-line inline" htmlFor="t-points">
+              <span className="prompt-sign">$</span> points
             </label>
-            <div className="field">
-              <span>Difficulty</span>
-              <div className="segmented" role="radiogroup" aria-label="Difficulty">
-                <button role="radio" aria-checked={!hard} className={!hard ? 'on' : ''} onClick={() => setHard(false)}>
-                  Warm-up
-                </button>
-                <button role="radio" aria-checked={hard} className={hard ? 'on' : ''} onClick={() => setHard(true)}>
-                  Hard
-                </button>
-              </div>
-            </div>
+            <input
+              id="t-points"
+              className="tinput pts-in"
+              type="number"
+              min={1}
+              value={points}
+              onChange={(e) => setPoints(e.target.value)}
+            />
+            <span className="seg" role="radiogroup" aria-label="Difficulty">
+              <button role="radio" aria-checked={!hard} className={!hard ? 'on' : ''} onClick={() => setHard(false)}>
+                easy
+              </button>
+              <button role="radio" aria-checked={hard} className={hard ? 'on hard' : ''} onClick={() => setHard(true)}>
+                hard
+              </button>
+            </span>
           </div>
-          <p className="dim small">
-            <Icon name="bolt" size={13} /> Flagless generates a 256-bit random flag. Short flags could be brute-forced
-            against the public fingerprint. Hard challenges count toward skill credentials.
-          </p>
-          {act.busy && session.mode === 'network' && <NetworkSteps compact />}
+          <p className="dim tiny">256-bit random flag · only H(id, flag) goes on-chain · hard counts toward credentials</p>
+          {act.busy && session.mode === 'network' && <NetworkSteps />}
+          {act.error && <p className="terr">✗ {act.error}</p>}
           <button
-            className="btn primary"
+            className="tbtn primary"
             disabled={act.busy || !title.trim() || !prompt.trim() || !(Number(points) > 0)}
             onClick={create}
           >
-            {act.busy ? (
-              <>
-                <span className="spinner" /> Posting…
-              </>
-            ) : (
-              <>
-                <Icon name="flag" size={16} /> Generate flag &amp; post
-              </>
-            )}
+            {act.busy ? 'posting…' : '▶ generate flag & post'}
           </button>
-          {act.error && <p className="error">{act.error}</p>}
           {created && (
             <div className="secret">
-              <p>
-                <Icon name="lock" size={14} /> <strong>Flag for #{created.id.toString()}</strong>. Saved only on this
-                device. Hide it inside your puzzle.
+              <p className="warn">
+                ⚠ flag for #{created.id.toString()} · stored only on this device · hide it in your puzzle
               </p>
-              <div className="copybox">
-                <code className="mono">{created.flag}</code>
-                <button className="icon-btn" aria-label="Copy flag" onClick={() => copy(created.flag)}>
-                  <Icon name="copy" size={16} />
+              <div className="codebox">
+                <code>{created.flag}</code>
+                <button className="tlink" onClick={() => copy('new', created.flag)}>
+                  {copied === 'new' ? '[copied]' : '[copy]'}
                 </button>
               </div>
             </div>
           )}
-        </div>
+        </Term>
 
-        <div className="card">
-          <h3>Event challenges</h3>
+        <Term title="event challenges" right={<span className="dim">{view.challenges.length} posted</span>}>
           {view.challenges.length === 0 ? (
-            <p className="dim">None yet.</p>
+            <p className="dim">none yet.</p>
           ) : (
-            <ul className="orglist">
+            <ul className="olist">
               {view.challenges.map((c) => {
                 const f = me.organizerFlags.find((x) => x.id === c.id)?.flag;
                 const key = c.id.toString();
                 const show = revealed.has(key);
                 return (
                   <li key={key}>
-                    <div className="orglist-main">
-                      <span className="cid">#{key}</span>
-                      <strong>{c.title}</strong>
-                      <span className={`diff ${c.hard ? 'hard' : 'easy'}`}>{c.hard ? 'Hard' : 'Warm-up'}</span>
-                      {!c.open && <span className="pill">closed</span>}
+                    <div className="olist-top">
+                      <span className="dim">{key.padStart(2, '0')}</span>
+                      <span>{c.title}</span>
+                      <span className={c.hard ? 'warn' : 'dim'}>{c.hard ? 'HARD' : 'easy'}</span>
+                      {!c.open && <span className="dim">[closed]</span>}
                     </div>
-                    <div className="orglist-flag">
+                    <div className="olist-flag">
                       {f ? (
                         <>
-                          <code className="mono small">{show ? f : 'flag{••••••••••••••••}'}</code>
+                          <code>{show ? f : 'flag{' + '•'.repeat(16) + '}'}</code>
                           <button
-                            className="icon-btn"
-                            aria-label={show ? 'Hide flag' : 'Show flag'}
+                            className="tlink"
                             onClick={() => {
                               const n = new Set(revealed);
                               if (show) n.delete(key);
@@ -160,27 +133,22 @@ export function Organizer({ session, view, me, isOrganizer }: Props) {
                               setRevealed(n);
                             }}
                           >
-                            <Icon name={show ? 'eyeOff' : 'eye'} size={15} />
+                            {show ? '[hide]' : '[show]'}
                           </button>
-                          <button className="icon-btn" aria-label="Copy flag" onClick={() => copy(f)}>
-                            <Icon name="copy" size={15} />
+                          <button className="tlink" onClick={() => copy(key, f)}>
+                            {copied === key ? '[copied]' : '[copy]'}
                           </button>
                         </>
                       ) : (
-                        <span className="dim small">flag not on this device</span>
+                        <span className="dim">flag not on this device</span>
                       )}
                       {c.open && isOrganizer && (
                         <button
-                          className="btn tiny"
+                          className="tlink warn"
                           disabled={closeAct.busy}
-                          onClick={() =>
-                            closeAct.run(async () => {
-                              await session.closeChallenge(c.id);
-                              toast('info', `Challenge #${key} closed`);
-                            })
-                          }
+                          onClick={() => closeAct.run(() => session.closeChallenge(c.id))}
                         >
-                          Close
+                          [close]
                         </button>
                       )}
                     </div>
@@ -189,9 +157,9 @@ export function Organizer({ session, view, me, isOrganizer }: Props) {
               })}
             </ul>
           )}
-          {closeAct.error && <p className="error">{closeAct.error}</p>}
-        </div>
+          {closeAct.error && <p className="terr">✗ {closeAct.error}</p>}
+        </Term>
       </div>
-    </section>
+    </div>
   );
 }

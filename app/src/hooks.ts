@@ -34,4 +34,15 @@ export function useAction() {
   return { busy, error, ok, run, setError, setOk };
 }
 
+/** Copy to clipboard and flip a label to "copied" for a moment. */
+export function useCopy(): [string | null, (key: string, text: string) => void] {
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = (key: string, text: string) => {
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopied(key);
+    setTimeout(() => setCopied((c) => (c === key ? null : c)), 1400);
+  };
+  return [copied, copy];
+}
+
 export const short = (hex: string, n = 6) => (hex.length > 2 * n ? `${hex.slice(0, n)}…${hex.slice(-4)}` : hex);

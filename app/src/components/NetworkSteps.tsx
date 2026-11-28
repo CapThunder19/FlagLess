@@ -1,47 +1,42 @@
 import { useEffect, useState } from 'react';
 import { progress$ } from '../lib/progress';
 import { useObservable } from '../hooks';
-import { Icon } from './Icon';
 
 const STEPS: { match: RegExp; label: string }[] = [
-  { match: /Connecting|Reading wallet/, label: 'Connect Lace' },
-  { match: /Preparing|Looking up/, label: 'Build transaction' },
-  { match: /proof/i, label: 'Generate ZK proof' },
-  { match: /DUST fee/, label: 'Pay fee in DUST' },
-  { match: /Submitting/, label: 'Submit' },
-  { match: /confirm/i, label: 'Confirm on-chain' },
+  { match: /Connecting|Reading wallet/, label: 'connect lace' },
+  { match: /Preparing|Looking up/, label: 'build transaction' },
+  { match: /proof/i, label: 'generate zk proof' },
+  { match: /DUST fee/, label: 'pay fee (dust)' },
+  { match: /Submitting/, label: 'submit' },
+  { match: /confirm/i, label: 'confirm on-chain' },
 ];
 
-/** Visual stepper for a network transaction, driven by progress$. */
-export function NetworkSteps({ compact = false }: { compact?: boolean }) {
+const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+
+/** Terminal-style step log for a network transaction, driven by progress$. */
+export function NetworkSteps() {
   const p = useObservable(progress$, null);
-  const [now, setNow] = useState(Date.now());
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!p) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setTick((x) => x + 1), 100);
     return () => clearInterval(t);
   }, [p]);
   if (!p) return null;
   const current = Math.max(0, STEPS.findIndex((s) => s.match.test(p.step)));
-  const secs = Math.max(0, Math.floor((now - p.since) / 1000));
+  const secs = Math.max(0, Math.floor((Date.now() - p.since) / 1000));
   const elapsed = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 
   return (
-    <div className={`netsteps ${compact ? 'compact' : ''}`} role="status" aria-live="polite">
-      <ol>
-        {STEPS.map((s, i) => (
-          <li key={s.label} className={i < current ? 'done' : i === current ? 'now' : ''}>
-            <span className="dot">{i < current ? <Icon name="check" size={12} /> : i + 1}</span>
-            <span className="lbl">{s.label}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="netsteps-now">
-        <span className="spinner" aria-hidden="true" />
-        <strong>{p.step}</strong>
-        <span className="mono dim">{elapsed}</span>
-      </p>
-      {p.detail && <p className="dim small">{p.detail}</p>}
+    <div className="steps" role="status" aria-live="polite">
+      {STEPS.map((s, i) => (
+        <div key={s.label} className={`step ${i < current ? 'done' : i === current ? 'now' : 'todo'}`}>
+          <span className="step-mark">{i < current ? '[ ok ]' : i === current ? `[ ${SPIN[tick % SPIN.length]}  ]` : '[    ]'}</span>
+          <span>{s.label}</span>
+          {i === current && <span className="step-time">{elapsed}</span>}
+        </div>
+      ))}
+      {p.detail && <div className="step-hint">↳ {p.detail}</div>}
     </div>
   );
 }

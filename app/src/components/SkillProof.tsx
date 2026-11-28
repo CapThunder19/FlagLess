@@ -2,98 +2,69 @@ import { useState } from 'react';
 import type { FlaglessView } from '@flagless/contract/view';
 import { generateFlag, toHex } from '@flagless/contract/flags';
 import type { IdentityInfo, Session } from '../lib/session';
-import { useAction } from '../hooks';
-import { toast } from '../lib/toast';
-import { Icon } from './Icon';
+import { useAction, useCopy } from '../hooks';
 import { NetworkSteps } from './NetworkSteps';
+import { Kv, Term } from './Term';
 
 type Props = { session: Session; view: FlaglessView; me: IdentityInfo };
 
 export function SkillProof({ session, view, me }: Props) {
   const hard = me.solves.filter((s) => s.hard).length;
   return (
-    <section>
-      <div className="page-head">
-        <div>
-          <h2>Private skill credential</h2>
-          <p className="dim">
-            Prove <strong>"I solved at least 3 hard challenges"</strong> to a recruiter, a DAO or another event, without
-            revealing your pseudonym, your score, or which challenges you solved.
-          </p>
-        </div>
-      </div>
-      <div className="flow">
+    <div className="stack">
+      <p className="lead-line">
+        <span className="prompt-sign">$</span> prove <span className="ok">"≥ 3 hard solves"</span> to anyone. reveal
+        nothing else.
+      </p>
+      <div className="duo">
         <Verifier view={view} />
-        <div className="flow-arrow" aria-hidden="true">
-          <Icon name="arrow" size={22} />
-        </div>
         <Prover session={session} hard={hard} />
       </div>
-    </section>
+    </div>
   );
 }
 
 function Verifier({ view }: { view: FlaglessView }) {
   const [request, setRequest] = useState<string | null>(null);
+  const [copied, copy] = useCopy();
   const count = request ? (view.attestations.get(request) ?? 0n) : 0n;
   return (
-    <div className="card step-card">
-      <span className="step-num">1</span>
-      <h3>Verifier asks</h3>
-      <p className="dim">Create a one-time request code and send it privately to the candidate.</p>
+    <Term title="1 · verifier" right={<span className="dim">recruiter / dao / event</span>} tone={count > 0n ? 'ok' : undefined}>
       {!request ? (
-        <button className="btn" onClick={() => setRequest(toHex(generateFlag()))}>
-          <Icon name="plus" size={16} /> Create request code
-        </button>
+        <>
+          <p className="dim">generate a one-time code. send it privately to the candidate.</p>
+          <button className="tbtn" onClick={() => setRequest(toHex(generateFlag()))}>
+            ▶ create request code
+          </button>
+        </>
       ) : (
         <>
-          <div className="copybox">
-            <code className="mono">{request}</code>
-            <button
-              className="icon-btn"
-              aria-label="Copy request code"
-              onClick={() => {
-                navigator.clipboard?.writeText(request);
-                toast('info', 'Request code copied');
-              }}
-            >
-              <Icon name="copy" size={16} />
+          <div className="codebox">
+            <code>{request}</code>
+            <button className="tlink" onClick={() => copy('req', request)}>
+              {copied === 'req' ? '[copied]' : '[copy]'}
             </button>
           </div>
           {count > 0n ? (
-            <div className="credential verdict yes">
-              <div className="credential-seal">
-                <Icon name="badge" size={30} />
-              </div>
-              <div>
-                <strong>Verified ✓</strong>
-                <p className="small">
-                  {count.toString()} player{count > 1n ? 's have' : ' has'} proved ≥ 3 hard solves for this request.
-                </p>
-                <ul className="credential-hidden small">
-                  <li>
-                    <Icon name="eyeOff" size={13} /> identity hidden
-                  </li>
-                  <li>
-                    <Icon name="eyeOff" size={13} /> score hidden
-                  </li>
-                  <li>
-                    <Icon name="eyeOff" size={13} /> challenges hidden
-                  </li>
-                </ul>
-              </div>
+            <div className="dbox cert" role="status">
+              <span className="dbox-legend">credential</span>
+              <Kv k="claim" v={<span className="ok">≥ 3 hard solves ✓</span>} />
+              <Kv k="holders" v={count.toString()} />
+              <Kv k="identity" v={<span className="dim">[redacted]</span>} />
+              <Kv k="score" v={<span className="dim">[redacted]</span>} />
+              <Kv k="solves" v={<span className="dim">[redacted]</span>} />
             </div>
           ) : (
-            <div className="verdict waiting">
-              <span className="spinner" /> Waiting for a proof…
-            </div>
+            <p className="dim">
+              <span className="blink">▌</span> waiting for a proof…
+            </p>
           )}
-          <button className="linkish small" onClick={() => setRequest(null)}>
-            New request
+          <button className="tlink" onClick={() => setRequest(null)}>
+            [new request]
           </button>
         </>
       )}
-    </div>
+    </Term>
   );
 }
 
@@ -105,44 +76,38 @@ function Prover({ session, hard }: { session: Session; hard: number }) {
     act.run(async () => {
       await session.proveHardSkill(code.trim().toLowerCase());
       setCode('');
-      toast('success', 'Credential proved', 'The verifier sees "verified" and nothing else about you.');
+      return 'proof accepted. the verifier sees "verified" — nothing else.';
     });
   return (
-    <div className="card step-card">
-      <span className="step-num">2</span>
-      <h3>Player proves</h3>
-      <div className="meter" aria-label={`${hard} of 3 hard solves`}>
-        {[0, 1, 2].map((i) => (
-          <span key={i} className={i < hard ? 'on' : ''} />
-        ))}
-        <span className="dim small">
-          {Math.min(hard, 3)}/3 hard solves on this device{hard > 3 ? ` (${hard} total)` : ''}
+    <Term title="2 · player" right={<span className="dim">you</span>}>
+      <p>
+        hard solves{' '}
+        <span className="warn">
+          {'■'.repeat(Math.min(hard, 3))}
+          <span className="dim">{'□'.repeat(Math.max(0, 3 - hard))}</span>
+        </span>{' '}
+        <span className="dim">
+          {Math.min(hard, 3)}/3{!ready && ` · capture ${3 - hard} more`}
         </span>
-      </div>
-      {!ready && <p className="dim small">Capture {3 - hard} more hard challenge{3 - hard === 1 ? '' : 's'} to qualify.</p>}
-      <label className="field">
-        <span>Request code from the verifier</span>
-        <input
-          className="mono"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="64 hex characters from the verifier"
-          spellCheck={false}
-        />
+      </p>
+      <label className="prompt-line" htmlFor="req-input">
+        <span className="prompt-sign">$</span> prove --request
       </label>
-      {act.busy && session.mode === 'network' && <NetworkSteps compact />}
-      <button className="btn primary" disabled={act.busy || !ready || code.trim().length !== 64} onClick={prove}>
-        {act.busy ? (
-          <>
-            <span className="spinner" /> Proving…
-          </>
-        ) : (
-          <>
-            <Icon name="shield" size={16} /> Prove privately
-          </>
-        )}
+      <input
+        id="req-input"
+        className="tinput"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        placeholder="64 hex characters from the verifier"
+        spellCheck={false}
+        autoComplete="off"
+      />
+      {act.busy && session.mode === 'network' && <NetworkSteps />}
+      {act.error && <p className="terr">✗ {act.error}</p>}
+      {act.ok && <p className="ok">✓ {act.ok}</p>}
+      <button className="tbtn primary" disabled={act.busy || !ready || code.trim().length !== 64} onClick={prove}>
+        {act.busy ? 'proving…' : '▶ prove privately'}
       </button>
-      {act.error && <p className="error">{act.error}</p>}
-    </div>
+    </Term>
   );
 }
