@@ -8,6 +8,7 @@ A zero-knowledge capture-the-flag platform on [Midnight](https://midnight.networ
 Players prove they know an answer without publishing it, stay pseudonymous,<br/>
 and turn their solves into a **private skill credential**.
 
+[![Live demo](https://img.shields.io/badge/live%20demo-flag--less--zeta.vercel.app-3dff8a?labelColor=0b110e)](https://flag-less-zeta.vercel.app/)
 [![CI](https://github.com/CapThunder19/FlagLess/actions/workflows/ci.yml/badge.svg)](https://github.com/CapThunder19/FlagLess/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-3dff8a?labelColor=0b110e)](LICENSE)
 [![Midnight Preview](https://img.shields.io/badge/live%20on-Midnight%20Preview-3dff8a?labelColor=0b110e)](#-live-on-midnight-preview)
@@ -15,6 +16,8 @@ and turn their solves into a **private skill credential**.
 [![Tests](https://img.shields.io/badge/tests-36%20passing-3dff8a?labelColor=0b110e)](#-testing)
 
 <br/>
+
+**[▶ Play the live demo](https://flag-less-zeta.vercel.app/)** · no wallet needed
 
 <img src="docs/images/landing.png" alt="Flagless landing page: a terminal session shows a flag captured with a zero-knowledge proof while the flag itself is never sent" width="880" />
 
@@ -83,7 +86,7 @@ Even without bots, once the flag is on-chain every later player can copy it. Com
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/organizer.png" alt="Organizer view posting a challenge and showing its generated flag" /><br/><sub><b>Organizer.</b> Post a puzzle; the flag is generated and kept only on your device.</sub></td>
-    <td width="50%" valign="top"><br/><b>Try it yourself</b><br/><br/>Run <code>npm run dev</code> and choose <b>play the demo</b>. Switch between <code>organizer</code>, <code>alice</code> and <code>bob</code> at the top right, and use <code>[auto-solve: demo]</code> to move quickly.</td>
+    <td width="50%" valign="top"><br/><b>Try it yourself</b><br/><br/>Open <a href="https://flag-less-zeta.vercel.app/">flag-less-zeta.vercel.app</a> (or run <code>npm run dev</code>) and choose <b>play the demo</b>. Switch between <code>organizer</code>, <code>alice</code> and <code>bob</code> at the top right, and use <code>[auto-solve: demo]</code> to move quickly.</td>
   </tr>
 </table>
 
@@ -99,7 +102,7 @@ Every feature has run on the public **Midnight Preview** testnet, from the Lace 
 | First deployment | contract `a4fa0777dfa162838057dab85029ab37bbed7ab86d11175fce584ca98f38540e` · tx `6640acd7…4b748e` · block 311410 |
 | First private capture | tx `ac1bc6f8844534105a9cc3a4baf1e73e56aaffec950fe5025fa04f7d84731e0b` · block 311568 |
 
-To join the demo event: run the app, choose **connect lace**, and the address is pre-filled.
+To join the demo event: open the [live app](https://flag-less-zeta.vercel.app/), choose **connect lace**, and the address is pre-filled. The hosted proving keys are byte-identical to the ones the events were deployed with.
 
 ## 🚀 Quick start
 
@@ -257,7 +260,7 @@ npm run e2e -w app  # browser walkthrough (needs `npm run dev` running)
 
 ## ☁️ Deployment
 
-The app is a static site. [`vercel.json`](vercel.json) and the root `vercel-build` npm script let Vercel build it from this repository: the build installs the Compact toolchain, compiles the contract to generate the proving keys, and serves them next to the app. Import the repository in Vercel and deploy with the default settings. It works whether the project's Root Directory is the repository root or `app/` (see [`app/vercel.json`](app/vercel.json)). Public settings live in [`app/.env.production`](app/.env.production).
+The app is a static site. [`vercel.json`](vercel.json) and the root `vercel-build` npm script let Vercel build it from this repository: the build installs the Compact toolchain, compiles the contract to generate the proving keys, and serves them next to the app. The live instance is **[flag-less-zeta.vercel.app](https://flag-less-zeta.vercel.app/)**. Import the repository in Vercel and deploy with the default settings. It works whether the project's Root Directory is the repository root or `app/` (see [`app/vercel.json`](app/vercel.json)). Public settings live in [`app/.env.production`](app/.env.production).
 
 ## ⚠️ Threat model & limitations
 
