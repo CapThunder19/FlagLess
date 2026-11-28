@@ -224,7 +224,7 @@ flagless/
 │   ├── src/lib/vault.ts         local persistence
 │   ├── src/components/          challenges · scoreboard · credential · organizer · console
 │   └── e2e/                     Playwright walkthrough + README screenshots
-├── scripts/vercel-build.sh      hosted build: install Compact, compile, build
+├── vercel.json                  hosted build: install Compact, compile, build
 └── .github/workflows/ci.yml     compile · typecheck · test · build
 ```
 
@@ -257,7 +257,7 @@ npm run e2e -w app  # browser walkthrough (needs `npm run dev` running)
 
 ## ☁️ Deployment
 
-The app is a static site. [`vercel.json`](vercel.json) and [`scripts/vercel-build.sh`](scripts/vercel-build.sh) let Vercel build it from this repository: the build installs the Compact toolchain, compiles the contract to generate the proving keys, and serves them next to the app. Import the repository in Vercel and deploy with the default settings. Public settings live in [`app/.env.production`](app/.env.production).
+The app is a static site. [`vercel.json`](vercel.json) and the root `vercel-build` npm script let Vercel build it from this repository: the build installs the Compact toolchain, compiles the contract to generate the proving keys, and serves them next to the app. Import the repository in Vercel and deploy with the default settings. It works whether the project's Root Directory is the repository root or `app/` (see [`app/vercel.json`](app/vercel.json)). Public settings live in [`app/.env.production`](app/.env.production).
 
 ## ⚠️ Threat model & limitations
 

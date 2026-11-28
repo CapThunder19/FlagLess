@@ -11,7 +11,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "e2e": "node e2e/walkthrough.mjs",
-    "screenshots": "node e2e/screenshots.mjs"
+    "screenshots": "node e2e/screenshots.mjs",
+    "vercel-build": "cd .. && npm run vercel-build"
   },
   "dependencies": {
     "@flagless/contract": "*",

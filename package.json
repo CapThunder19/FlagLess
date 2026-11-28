@@ -16,6 +16,7 @@
     "test": "npm test --workspaces --if-present",
     "dev": "npm run dev --workspace app",
     "build": "npm run build --workspace app",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "vercel-build": "(command -v compact >/dev/null 2>&1 || curl --proto '=https' --tlsv1.2 -LsSf https://github.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh) && export PATH=\"$HOME/.local/bin:$PATH\" && compact update 0.36.1 && npm run compact && npm run build --workspace app"
   }
 }
