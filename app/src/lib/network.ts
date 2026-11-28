@@ -199,11 +199,44 @@ const privateState = (sk: Uint8Array, address: string): FlaglessPrivateState => 
 // ------------------------------------------------------------- providers ---
 
 let providersPromise: Promise<Providers> | undefined;
-const getProviders = (): Promise<Providers> => (providersPromise ??= initializeProviders());
+const getProviders = (): Promise<Providers> => {
+  if (!providersPromise) {
+    // Don't cache a failure: after the user unlocks or fixes Lace, a retry must reconnect.
+    providersPromise = initializeProviders().catch((e) => {
+      providersPromise = undefined;
+      throw e;
+    });
+  }
+  return providersPromise;
+};
+
+const isLockedError = (e: unknown): boolean => {
+  const o = e as { reason?: unknown; message?: unknown };
+  return /locked|unlock/i.test(String(o?.reason ?? o?.message ?? ''));
+};
+
+const UNLOCK_WAIT_MS = 120_000;
+
+/**
+ * Lace rejects connect() while locked instead of prompting, so wait for the
+ * user to unlock it from the toolbar and retry, rather than failing outright.
+ */
+const connectWaitingForUnlock = async (networkId: string): Promise<ConnectedAPI> => {
+  const deadline = Date.now() + UNLOCK_WAIT_MS;
+  for (;;) {
+    try {
+      return await connectToWallet(networkId);
+    } catch (e) {
+      if (!isLockedError(e) || Date.now() > deadline) throw e;
+      setProgress('Connecting to Lace', 'Lace is locked: click the Lace icon in the toolbar and enter your password. Retrying…');
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+  }
+};
 
 const initializeProviders = async (): Promise<Providers> => {
   setProgress('Connecting to Lace', 'approve the connection in the Lace popup');
-  const connectedAPI = await connectToWallet(NETWORK_ID);
+  const connectedAPI = await connectWaitingForUnlock(NETWORK_ID);
   setProgress('Reading wallet configuration');
   const config = await connectedAPI.getConfiguration();
   console.info('[flagless] wallet config', { networkId: config.networkId, indexer: config.indexerUri });

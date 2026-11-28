@@ -32,6 +32,12 @@ describe('errorMessage', () => {
     expect(errorMessage(new Error('x'))).toBe('x');
   });
 
+  it('tells the user how to unlock Lace', () => {
+    const msg = errorMessage({ type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'Wallet is locked. Please unlock the wallet first.' });
+    expect(msg).toContain('Wallet is locked');
+    expect(msg).toContain('Click the Lace icon');
+  });
+
   it('reads DApp connector errors', () => {
     expect(errorMessage({ type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' })).toBe(
       'User rejected (Rejected)',

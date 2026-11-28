@@ -64,7 +64,7 @@ const dig = (err: unknown, depth: number): string | null => {
     _tag?: unknown; failure?: unknown; defect?: unknown; cause?: unknown;
   };
   if (e.type === 'DAppConnectorAPIError' && typeof e.reason === 'string') {
-    return typeof e.code === 'string' ? `${e.reason} (${e.code})` : e.reason;
+    return withHint(typeof e.code === 'string' ? `${e.reason} (${e.code})` : e.reason);
   }
   const inner = dig(e.failure, depth + 1) ?? dig(e.defect, depth + 1);
   if (inner) return inner;
@@ -78,7 +78,9 @@ const dig = (err: unknown, depth: number): string | null => {
 const withHint = (m: string): string =>
   /InsufficientFunds|could not balance dust/i.test(m)
     ? `${m} — the wallet needs more DUST for fees. Wait a few minutes for DUST to accrue, then retry.`
-    : m;
+    : /wallet is locked|unlock the wallet/i.test(m)
+      ? `${m}\n→ Click the Lace icon in Chrome's toolbar, enter your password, then try again.`
+      : m;
 
 export const errorMessage = (e: unknown): string => {
   console.error('[flagless]', e);
