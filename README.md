@@ -10,14 +10,15 @@ Built for the **Midnight Buildathon on AKINDO — Wave 3**.
 
 ## Live on Midnight Preview
 
-| | |
+**Demo event:** `31d7fcf89487a6ce2b5ab366d7c5f02287bc1d0be2b0f7c2347e1031bd20908d` (deployed at block 311632). It holds 3 hard challenges, all captured on-chain: 3 solves, 900 points on the pseudonymous scoreboard.
+
+| First deployment | |
 |---|---|
 | Contract | `a4fa0777dfa162838057dab85029ab37bbed7ab86d11175fce584ca98f38540e` |
-| Deploy transaction | `6640acd752fd073232485bb10a4b5edeebdeec6ec87036df11c8685c9d4b748e` |
-| Block | 311410 |
+| Deploy transaction | `6640acd752fd073232485bb10a4b5edeebdeec6ec87036df11c8685c9d4b748e` (block 311410) |
 | First private capture (`claim`) | `ac1bc6f8844534105a9cc3a4baf1e73e56aaffec950fe5025fa04f7d84731e0b` (block 311568) |
 
-Deployed from the Lace wallet with proofs generated locally in Lace (WASM prover). The full loop (deploy → post a hard challenge → capture it with a zero-knowledge proof) has run on-chain. Decoding the live contract state from the Preview indexer shows the challenge fingerprint, one nullifier, and the solver's pseudonym, and **no flag anywhere**. To join this event, run the app, choose **connect lace**, and paste the contract address.
+Both events were deployed from the Lace wallet with proofs generated locally in Lace (WASM prover). The full loop (deploy → post hard challenges → capture them with zero-knowledge proofs) has run on-chain. Decoding the live contract state from the Preview indexer shows challenge fingerprints, one nullifier per solve, and the solver's pseudonym, and **no flag anywhere**. To join an event, run the app, choose **connect lace**, and paste the contract address.
 
 ## The problem
 

@@ -39,7 +39,7 @@ const HERO_LINES: [string, string][] = [
 ];
 
 function Landing({ onStart }: { onStart: (s: Session) => void }) {
-  const [address, setAddress] = useState(import.meta.env.VITE_DEFAULT_CONTRACT ?? vault.lastEvent());
+  const [address, setAddress] = useState(vault.lastEvent() || import.meta.env.VITE_DEFAULT_CONTRACT || '');
   const demo = useAction();
   const net = useAction();
 
