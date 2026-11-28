@@ -267,7 +267,7 @@ textarea.tinput { resize: vertical; }
 .led.demo { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
 .led.network { background: var(--green); box-shadow: var(--glow); }
 .who { display: inline-flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.me { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--fg-2); }
+.me-chip { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--fg-2); }
 .identicon { display: block; flex: none; }
 
 .tabs {

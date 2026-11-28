@@ -211,7 +211,7 @@ function Main({ session, onExit }: { session: Session; onExit: () => void }) {
             </span>
           )}
           {me && (
-            <span className="me" title={`your pseudonym: ${me.pseudonym}`}>
+            <span className="me-chip" title={`your pseudonym: ${me.pseudonym}`}>
               <Identicon hex={me.pseudonym} size={18} />
               {short(me.pseudonym, 4)}
             </span>
