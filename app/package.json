@@ -13,7 +13,7 @@
     "e2e": "node e2e/walkthrough.mjs",
     "screenshots": "node e2e/screenshots.mjs",
     "vercel-build": "cd .. && npm run vercel-build",
-    "video": "node e2e/video.mjs ../flagless-demo.mp4"
+    "video": "python e2e/video/make_tts.py e2e/video/out && node e2e/video/record.mjs e2e/video/out && python e2e/video/make_audio.py e2e/video/out && python e2e/video/make_final.py e2e/video/out ../flagless-demo.mp4"
   },
   "dependencies": {
     "@flagless/contract": "*",

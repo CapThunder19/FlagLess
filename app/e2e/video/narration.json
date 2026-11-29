@@ -1,0 +1,19 @@
+[
+  { "id": "hook",      "text": "What if you could prove you solved a puzzle… without ever revealing the answer?" },
+  { "id": "problem",   "text": "On a public blockchain, every answer is out in the open. Bots watch the mempool, copy your flag, pay a higher fee, and steal your reward." },
+  { "id": "reveal",    "text": "Meet Flagless. A zero-knowledge capture-the-flag platform, built on Midnight." },
+  { "id": "live",      "text": "It's live right now. And this demo runs the real, compiled Compact contract, right in your browser." },
+  { "id": "challenge", "text": "Each challenge stores only a fingerprint of its flag on-chain. Never the flag itself." },
+  { "id": "wrong",     "text": "Guess wrong, and there's no valid proof. Nothing gets recorded." },
+  { "id": "capture",   "text": "Find the real flag, and your device generates a zero-knowledge proof. Captured! And the flag never left your machine." },
+  { "id": "console",   "text": "Don't take our word for it. The privacy console inspects every transaction. Flag: hidden. Secret key: hidden." },
+  { "id": "ghost",     "text": "Want to stay invisible? Ghost mode. Your solve still counts, but you never appear on the scoreboard." },
+  { "id": "score",     "text": "The scoreboard shows pseudonyms only. No wallets. No names." },
+  { "id": "cred1",     "text": "Now, the killer feature. A recruiter wants proof of skill, so they send a one-time code." },
+  { "id": "cred2",     "text": "The player proves they've solved at least three hard challenges." },
+  { "id": "cred3",     "text": "The verifier gets a green check. Identity, score, and which challenges… all redacted." },
+  { "id": "bob",       "text": "And no cheating. Bob can't fake a credential, and only the organizer's key can post challenges, checked inside a proof." },
+  { "id": "onchain",   "text": "This isn't a mock-up. Every feature has run live on Midnight's Preview network, with proofs generated locally in the Lace wallet." },
+  { "id": "built",     "text": "Built with Compact, a Merkle tree for private credentials, and thirty-six tests that actively try to break it." },
+  { "id": "close",     "text": "Flagless. Capture the flag. Reveal nothing." }
+]
