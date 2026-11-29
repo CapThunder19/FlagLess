@@ -12,7 +12,8 @@
     "test": "vitest run",
     "e2e": "node e2e/walkthrough.mjs",
     "screenshots": "node e2e/screenshots.mjs",
-    "vercel-build": "cd .. && npm run vercel-build"
+    "vercel-build": "cd .. && npm run vercel-build",
+    "video": "node e2e/video.mjs ../flagless-demo.mp4"
   },
   "dependencies": {
     "@flagless/contract": "*",

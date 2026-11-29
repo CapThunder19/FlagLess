@@ -7,3 +7,5 @@ contract/src/managed/
 .DS_Store
 coverage/
 app/e2e/shots/
+app/e2e/video-frames/
+*.mp4
