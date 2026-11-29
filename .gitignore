@@ -9,3 +9,4 @@ coverage/
 app/e2e/shots/
 app/e2e/video-frames/
 *.mp4
+app/e2e/shots-live/
